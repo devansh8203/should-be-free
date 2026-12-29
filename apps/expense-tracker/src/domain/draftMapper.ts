@@ -258,6 +258,7 @@ export function resolveCategoryMatch(
 
   if (txType === 'income') {
     return (
+      searchPool.find((c) => c.id === 'cat_other_income') ??
       searchPool.find((c) => c.id === 'cat_salary') ??
       searchPool[0] ??
       null

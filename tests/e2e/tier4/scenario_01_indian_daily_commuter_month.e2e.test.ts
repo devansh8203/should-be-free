@@ -32,7 +32,7 @@ describe('Tier 4 — Scenario S4-01: Indian Daily Commuter Full Month (Offline T
         normalizeCategory,
       );
       expect(accounts).toHaveLength(5);
-      expect(categories).toHaveLength(16);
+      expect(categories).toHaveLength(23);
 
       const bank = findAccountByName(accounts, /bank/i);
       const upi = findAccountByName(accounts, 'UPI');

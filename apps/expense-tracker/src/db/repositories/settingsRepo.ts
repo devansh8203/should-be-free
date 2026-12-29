@@ -2,6 +2,7 @@ import type { DatabaseDriver } from '../driver';
 import type {
   AiProfileSetting,
   AppSettingRow,
+  PreferredEngineSetting,
   SettingsDto,
   ThemeMode,
 } from '../types';
@@ -34,6 +35,20 @@ function parseAiProfile(value: string | undefined): AiProfileSetting {
   return 'light';
 }
 
+function parsePreferredEngine(
+  value: string | undefined,
+): PreferredEngineSetting {
+  if (
+    value === 'auto' ||
+    value === 'apple_fm' ||
+    value === 'local_llm' ||
+    value === 'rule_only'
+  ) {
+    return value;
+  }
+  return 'auto';
+}
+
 export function createSettingsRepository(
   driver: DatabaseDriver,
   nowProvider: () => Date = () => new Date(),
@@ -57,6 +72,7 @@ export function createSettingsRepository(
         theme: parseTheme(map.theme),
         hapticsEnabled: parseBool(map.haptics_enabled, true),
         aiProfile: parseAiProfile(map.ai_profile),
+        preferredEngine: parsePreferredEngine(map.preferred_engine),
         activeLlmModelId: map.active_llm_model_id ?? '',
         whisperEnabled: parseBool(map.whisper_enabled, false),
         activeWhisperModelId:

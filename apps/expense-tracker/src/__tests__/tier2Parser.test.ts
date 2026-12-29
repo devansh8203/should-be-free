@@ -409,4 +409,19 @@ describe('Tier 2 Deterministic 6-Stage Parser (<10ms)', () => {
     expect(Array.isArray(stressRes)).toBe(true);
     expect(stressMs).toBeLessThan(25);
   });
+
+  it('routes common everyday items into refined categories instead of Other', () => {
+    expect(parseLogItems('40 poha')[0]?.category).toBe('Food & Dining');
+    expect(parseLogItems('280 tres leches')[0]?.category).toBe('Chai & Snacks');
+    expect(parseLogItems('450 knife')[0]?.category).toBe('Home & Kitchen');
+    expect(parseLogItems('300 haircut')[0]?.category).toBe('Personal Care');
+    expect(parseLogItems('4800 indigo flight')[0]?.category).toBe('Travel');
+    expect(parseLogItems('1200 udemy course')[0]?.category).toBe('Education');
+    expect(parseLogItems('500 temple donation')[0]?.category).toBe(
+      'Gifts & Donations',
+    );
+    expect(parseLogItems('15000 income tax')[0]?.category).toBe(
+      'Finance & Fees',
+    );
+  });
 });

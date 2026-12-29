@@ -21,7 +21,10 @@ import {
   Trash2,
 } from 'lucide-react-native';
 
-import type { AiProfileSetting } from '../../src/db/types';
+import type {
+  AiProfileSetting,
+  PreferredEngineSetting,
+} from '../../src/db/types';
 import { useAiStore, useSettingsStore } from '../../src/state';
 import {
   formatAmount,
@@ -31,6 +34,33 @@ import {
   TYPOGRAPHY,
   useAppTheme,
 } from '../../src/theme';
+
+const PREFERRED_ENGINES: readonly {
+  value: PreferredEngineSetting;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    value: 'auto',
+    label: 'Auto (Best Available)',
+    desc: 'Apple FM → Local LLM → Rule Parser',
+  },
+  {
+    value: 'apple_fm',
+    label: 'Apple FM (On-Device)',
+    desc: 'Built-in iOS system model (0 MB download)',
+  },
+  {
+    value: 'local_llm',
+    label: 'Local LLM (Qwen)',
+    desc: 'Use your downloaded Light or Smart GGUF model',
+  },
+  {
+    value: 'rule_only',
+    label: 'Rule-Only (<10 ms)',
+    desc: 'Instant zero-LLM keyword parser',
+  },
+];
 
 const AI_PROFILES: readonly {
   value: AiProfileSetting;
@@ -72,6 +102,7 @@ export default function AiSettingsScreen(): React.JSX.Element {
   const lastSandboxTrace = useAiStore((s) => s.lastSandboxTrace);
   const sandboxError = useAiStore((s) => s.sandboxError);
 
+  const refreshCapabilities = useAiStore((s) => s.refreshCapabilities);
   const downloadModel = useAiStore((s) => s.downloadModel);
   const pauseDownload = useAiStore((s) => s.pauseDownload);
   const resumeDownload = useAiStore((s) => s.resumeDownload);
@@ -80,6 +111,7 @@ export default function AiSettingsScreen(): React.JSX.Element {
   const runSandboxTest = useAiStore((s) => s.runSandboxTest);
 
   const aiProfile = useSettingsStore((s) => s.aiProfile);
+  const preferredEngine = useSettingsStore((s) => s.preferredEngine);
   const activeLlmModelId = useSettingsStore((s) => s.activeLlmModelId);
   const whisperEnabled = useSettingsStore((s) => s.whisperEnabled);
   const activeWhisperModelId = useSettingsStore((s) => s.activeWhisperModelId);
@@ -87,6 +119,7 @@ export default function AiSettingsScreen(): React.JSX.Element {
   const gpuDisabled = useSettingsStore((s) => s.gpuDisabled);
 
   const setAiProfile = useSettingsStore((s) => s.setAiProfile);
+  const setPreferredEngine = useSettingsStore((s) => s.setPreferredEngine);
   const setActiveLlmModelId = useSettingsStore((s) => s.setActiveLlmModelId);
   const setWhisperEnabled = useSettingsStore((s) => s.setWhisperEnabled);
   const setActiveWhisperModelId = useSettingsStore(
@@ -218,7 +251,102 @@ export default function AiSettingsScreen(): React.JSX.Element {
               { color: theme.colors.text.primary },
             ]}
           >
-            AI Profile
+            Preferred Engine
+          </Text>
+          <Text
+            style={[TYPOGRAPHY.caption, { color: theme.colors.text.secondary }]}
+          >
+            Choose which model parses your entries — even when Apple FM is
+            available.
+          </Text>
+          <View style={styles.profileCol}>
+            {PREFERRED_ENGINES.map((eng) => {
+              const active = preferredEngine === eng.value;
+              return (
+                <Pressable
+                  key={eng.value}
+                  testID={`preferred-engine-${eng.value}`}
+                  onPress={() => {
+                    void setPreferredEngine(eng.value).then(() =>
+                      refreshCapabilities(),
+                    );
+                  }}
+                  style={[
+                    styles.profileOption,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.accent.soft
+                        : theme.colors.bg.subtle,
+                      borderColor: active
+                        ? theme.colors.accent.primary
+                        : theme.colors.border.hairline,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      TYPOGRAPHY.bodyMedium,
+                      {
+                        color: active
+                          ? theme.colors.accent.primary
+                          : theme.colors.text.primary,
+                      },
+                    ]}
+                  >
+                    {eng.label}
+                  </Text>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.caption,
+                      { color: theme.colors.text.secondary },
+                    ]}
+                  >
+                    {eng.desc}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {preferredEngine === 'local_llm' &&
+          !installedModels.some((m) =>
+            catalog.some((c) => c.id === m.id && c.kind === 'llm_gguf'),
+          ) ? (
+            <Text
+              testID="preferred-engine-local-hint"
+              style={[
+                TYPOGRAPHY.caption,
+                { color: theme.colors.semantic.expense },
+              ]}
+            >
+              Download a Qwen model below to use Local LLM (falls back to Rule
+              Parser until then).
+            </Text>
+          ) : null}
+        </View>
+
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.bg.surface,
+              borderColor: theme.colors.border.hairline,
+              borderRadius: theme.radii.xl,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              TYPOGRAPHY.subheading,
+              { color: theme.colors.text.primary },
+            ]}
+          >
+            Local LLM Profile
+          </Text>
+          <Text
+            style={[TYPOGRAPHY.caption, { color: theme.colors.text.secondary }]}
+          >
+            Selects which Qwen GGUF model Local LLM uses when running (or use
+            Rule-Only in Auto mode).
           </Text>
           <View style={styles.profileCol}>
             {AI_PROFILES.map((p) => {
@@ -228,7 +356,9 @@ export default function AiSettingsScreen(): React.JSX.Element {
                   key={p.value}
                   testID={`ai-profile-${p.value}`}
                   onPress={() => {
-                    void setAiProfile(p.value);
+                    void setAiProfile(p.value).then(() =>
+                      refreshCapabilities(),
+                    );
                   }}
                   style={[
                     styles.profileOption,

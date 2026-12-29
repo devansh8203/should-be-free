@@ -109,6 +109,73 @@ export async function probeNativeAppleFMAvailability(
   }
 }
 
+export function normalizeSchemaForAppleFM(
+  node: unknown,
+): unknown {
+  if (Array.isArray(node)) {
+    return node.map((item) => normalizeSchemaForAppleFM(item));
+  }
+  if (node === null || typeof node !== 'object') {
+    return node;
+  }
+
+  const input = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(input)) {
+    if (key === 'oneOf' && Array.isArray(value)) {
+      const existingAnyOf = Array.isArray(out.anyOf) ? out.anyOf : [];
+      out.anyOf = [
+        ...existingAnyOf,
+        ...value.map((variant) => normalizeSchemaForAppleFM(variant)),
+      ];
+    } else if (key === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
+      const propsOut: Record<string, unknown> = {};
+      for (const [propName, propSchema] of Object.entries(value as Record<string, unknown>)) {
+        propsOut[propName] = normalizeSchemaForAppleFM(propSchema);
+      }
+      out.properties = propsOut;
+    } else if (
+      (key === '$defs' || key === 'definitions') &&
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value)
+    ) {
+      const defsOut: Record<string, unknown> = {};
+      for (const [defName, defSchema] of Object.entries(value as Record<string, unknown>)) {
+        defsOut[defName] = normalizeSchemaForAppleFM(defSchema);
+      }
+      out[key] = defsOut;
+    } else if (key === 'items' || key === 'anyOf') {
+      out[key] = normalizeSchemaForAppleFM(value);
+    } else {
+      out[key] = value;
+    }
+  }
+
+  // @react-native-ai/apple's Swift AppleLLMSchemaParser requires an explicit
+  // "type" on const/enum nodes (unlike GBNF/JSON Schema Draft 2020-12).
+  if (out.type === undefined) {
+    if (typeof out.const === 'string') {
+      out.type = 'string';
+    } else if (typeof out.const === 'number') {
+      out.type = Number.isInteger(out.const) ? 'integer' : 'number';
+    } else if (typeof out.const === 'boolean') {
+      out.type = 'boolean';
+    } else if (Array.isArray(out.enum) && out.enum.length > 0) {
+      if (out.enum.every((v) => typeof v === 'string')) {
+        out.type = 'string';
+      } else if (out.enum.every((v) => typeof v === 'number')) {
+        out.type = 'number';
+      } else if (out.enum.every((v) => typeof v === 'boolean')) {
+        out.type = 'boolean';
+      }
+    }
+  }
+
+  return out;
+}
+
 export function createNativeAppleFMClient(
   localeProvider: () => string = () => 'en-IN',
 ): AppleFMClient | undefined {
@@ -150,10 +217,9 @@ export function createNativeAppleFMClient(
       activeAbortController = abortController;
 
       try {
-        const parsedSchema = JSON.parse(call.jsonSchema) as Record<
-          string,
-          unknown
-        >;
+        const parsedSchema = normalizeSchemaForAppleFM(
+          JSON.parse(call.jsonSchema),
+        ) as Record<string, unknown>;
         const provider = appleAi.createAppleProvider({
           model: 'system',
           guardrails: call.permissiveGuardrails

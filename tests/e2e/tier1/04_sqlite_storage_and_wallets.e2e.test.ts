@@ -117,8 +117,8 @@ describe('Tier 1 — F7: 100% Local SQLite Storage & Migrations', () => {
     expect(v2?.user_version).toBe(v1?.user_version);
     expect(accCount1).toBe(5);
     expect(accCount2).toBe(5);
-    expect(catCount1).toBe(16);
-    expect(catCount2).toBe(16);
+    expect(catCount1).toBe(23);
+    expect(catCount2).toBe(23);
   });
 
   it('T1-F07-04: integer minor-unit arithmetic sums 100 x 0.10 + 120.50 to exact 13050 with zero float drift', async () => {
@@ -193,14 +193,14 @@ describe('Tier 1 — F7: 100% Local SQLite Storage & Migrations', () => {
 });
 
 describe('Tier 1 — F9: Customizable Categories & Multi-Account Wallets', () => {
-  it('T1-F09-01: seeds 16 India-friendly categories and 5 default accounts with UPI as default', async () => {
+  it('T1-F09-01: seeds 23 refined India-friendly categories and 5 default accounts with UPI as default', async () => {
     const app = await createTestApp({ storage: 'memory' });
     const categories = (await app.controller.categories.list()).map(
       normalizeCategory,
     );
     const accounts = (await app.controller.accounts.list()).map(normalizeAccount);
 
-    expect(categories).toHaveLength(16);
+    expect(categories).toHaveLength(23);
     expect(categories.some((c) => c.type === 'expense')).toBe(true);
     expect(categories.some((c) => c.type === 'income')).toBe(true);
 

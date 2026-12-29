@@ -74,7 +74,7 @@ describe('Tier 4 — Scenario S4-11: Multi-Session Cold-Start Restarts & WAL Dur
     // Session 2: same-day relaunch -> 0 duplicate seeds, 0 duplicate recurring
     const s2 = await s1.reopen({ now: '2026-06-01T12:00:00.000Z' });
     expect(await s2.controller.accounts.list()).toHaveLength(5);
-    expect(await s2.controller.categories.list()).toHaveLength(16);
+    expect(await s2.controller.categories.list()).toHaveLength(23);
     expect(await s2.controller.transactions.list()).toHaveLength(4);
 
     const extraCap = normalizeCaptureResult(

@@ -36,6 +36,7 @@ import { seedDefaults } from '../db/seed';
 import type {
   AiProfileSetting,
   CreateTransactionInput,
+  PreferredEngineSetting,
   SettingsDto,
   ThemeMode,
   TransactionDto,
@@ -82,6 +83,12 @@ const VALID_AI_PROFILES = new Set<AiProfileSetting>([
   'tier2_only',
   'light',
   'smart',
+]);
+const VALID_PREFERRED_ENGINES = new Set<PreferredEngineSetting>([
+  'auto',
+  'apple_fm',
+  'local_llm',
+  'rule_only',
 ]);
 
 export interface AppEngineConfigInput extends Partial<LocalActionEngineConfig> {
@@ -209,6 +216,9 @@ export interface AppController {
     setDefaultCurrency(code: string): Promise<SettingsDto>;
     setTheme(theme: ThemeMode | string): Promise<SettingsDto>;
     setAiProfile(profile: AiProfileSetting | string): Promise<SettingsDto>;
+    setPreferredEngine(
+      engine: PreferredEngineSetting | string,
+    ): Promise<SettingsDto>;
     setWhisperEnabled(enabled: boolean): Promise<SettingsDto>;
   };
   portability: {
@@ -367,9 +377,11 @@ export function createAppController(
     text: string,
     context: DomainRuntimeContext,
     aiProfile: AiProfileSetting,
+    preferredEngine: PreferredEngineSetting = 'auto',
   ): Promise<EngineParseResult> => {
     const forceTier2 =
-      aiProfile === 'tier2_only' ||
+      preferredEngine === 'rule_only' ||
+      (preferredEngine === 'auto' && aiProfile === 'tier2_only') ||
       options.engineConfig?.ruleOnly === true ||
       options.engineConfig?.profile === 'tier2_only';
 
@@ -453,6 +465,7 @@ export function createAppController(
         text,
         context,
         settings.aiProfile,
+        settings.preferredEngine,
       );
 
       return mapProposalsToAppResult(engineResult, {
@@ -788,6 +801,17 @@ export function createAppController(
           );
         }
         await settingsRepo.set('ai_profile', profile);
+        return settingsRepo.getAll();
+      },
+      async setPreferredEngine(
+        engine: PreferredEngineSetting | string,
+      ): Promise<SettingsDto> {
+        if (!VALID_PREFERRED_ENGINES.has(engine as PreferredEngineSetting)) {
+          throw new Error(
+            `Invalid preferredEngine "${String(engine)}"; expected auto | apple_fm | local_llm | rule_only`,
+          );
+        }
+        await settingsRepo.set('preferred_engine', engine);
         return settingsRepo.getAll();
       },
       async setWhisperEnabled(enabled: boolean): Promise<SettingsDto> {

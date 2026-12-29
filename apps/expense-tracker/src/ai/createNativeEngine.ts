@@ -76,12 +76,48 @@ export function createNativeAiRuntime(
     permissiveGuardrails: true,
   });
 
+  const shouldAllowTier0 = (
+    preferredEngine: string,
+    aiProfile: string,
+  ): { allowed: true } | { allowed: false; reason: string } => {
+    if (preferredEngine === 'rule_only') {
+      return { allowed: false, reason: 'preferred_engine_rule_only' };
+    }
+    if (preferredEngine === 'local_llm') {
+      return { allowed: false, reason: 'preferred_engine_local_llm' };
+    }
+    if (preferredEngine === 'auto' && aiProfile === 'tier2_only') {
+      return { allowed: false, reason: 'tier2_only_profile' };
+    }
+    return { allowed: true };
+  };
+
+  const shouldAllowTier1 = (
+    preferredEngine: string,
+    aiProfile: string,
+  ): { allowed: true } | { allowed: false; reason: string } => {
+    if (preferredEngine === 'rule_only') {
+      return { allowed: false, reason: 'preferred_engine_rule_only' };
+    }
+    if (preferredEngine === 'apple_fm') {
+      return { allowed: false, reason: 'preferred_engine_apple_fm' };
+    }
+    if (preferredEngine === 'auto' && aiProfile === 'tier2_only') {
+      return { allowed: false, reason: 'tier2_only_profile' };
+    }
+    return { allowed: true };
+  };
+
   const tier0Provider: LLMProvider = {
     tier: 'tier0_apple_fm',
     async isAvailable(): Promise<LLMProviderAvailability> {
       const settings = await settingsRepo.getAll();
-      if (settings.aiProfile === 'tier2_only') {
-        return { available: false, reason: 'tier2_only_profile' };
+      const gate = shouldAllowTier0(
+        settings.preferredEngine,
+        settings.aiProfile,
+      );
+      if (!gate.allowed) {
+        return { available: false, reason: gate.reason };
       }
       return baseAppleProvider.isAvailable();
     },
@@ -123,7 +159,11 @@ export function createNativeAiRuntime(
       defaultTimeoutMs: DEFAULT_TIER1_TIMEOUT_MS,
       getModelUri: async () => {
         const latest = await settingsRepo.getAll();
-        if (latest.aiProfile === 'tier2_only') {
+        const gate = shouldAllowTier1(
+          latest.preferredEngine,
+          latest.aiProfile,
+        );
+        if (!gate.allowed) {
           return null;
         }
         const id =
@@ -151,8 +191,12 @@ export function createNativeAiRuntime(
     tier: 'tier1_llama_rn',
     async isAvailable(): Promise<LLMProviderAvailability> {
       const settings = await settingsRepo.getAll();
-      if (settings.aiProfile === 'tier2_only') {
-        return { available: false, reason: 'tier2_only_profile' };
+      const gate = shouldAllowTier1(
+        settings.preferredEngine,
+        settings.aiProfile,
+      );
+      if (!gate.allowed) {
+        return { available: false, reason: gate.reason };
       }
       const { provider } = await getOrCreateLlamaProvider();
       return provider.isAvailable();

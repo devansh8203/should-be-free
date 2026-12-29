@@ -89,7 +89,9 @@ export const useAiStore = create<AiState>()((set, get) => ({
       ]);
 
       const capabilities: EngineCapabilities =
-        settings.aiProfile === 'tier2_only'
+        settings.preferredEngine === 'rule_only' ||
+        (settings.preferredEngine === 'auto' &&
+          settings.aiProfile === 'tier2_only')
           ? { ...rawCaps, activeTier: 'tier2_deterministic' }
           : rawCaps;
 

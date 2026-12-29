@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { getModelById } from '@should-be-free/local-action-engine';
 
-import type { AiProfileSetting, SettingsDto, ThemeMode } from '../db/types';
+import type {
+  AiProfileSetting,
+  PreferredEngineSetting,
+  SettingsDto,
+  ThemeMode,
+} from '../db/types';
 import { getAppRuntime } from './appRuntime';
 
 export interface SettingsState {
@@ -13,6 +18,7 @@ export interface SettingsState {
   theme: ThemeMode;
   hapticsEnabled: boolean;
   aiProfile: AiProfileSetting;
+  preferredEngine: PreferredEngineSetting;
   activeLlmModelId: string;
   whisperEnabled: boolean;
   activeWhisperModelId: string;
@@ -24,6 +30,9 @@ export interface SettingsState {
   setHapticsEnabled: (enabled: boolean) => Promise<SettingsDto>;
   toggleHaptics: () => Promise<SettingsDto>;
   setAiProfile: (profile: AiProfileSetting) => Promise<SettingsDto>;
+  setPreferredEngine: (
+    engine: PreferredEngineSetting,
+  ) => Promise<SettingsDto>;
   setActiveLlmModelId: (modelId: string) => Promise<SettingsDto>;
   setWhisperEnabled: (enabled: boolean) => Promise<SettingsDto>;
   setActiveWhisperModelId: (modelId: string) => Promise<SettingsDto>;
@@ -42,6 +51,7 @@ const INITIAL_SETTINGS = {
   theme: 'system' as ThemeMode,
   hapticsEnabled: true,
   aiProfile: 'light' as AiProfileSetting,
+  preferredEngine: 'auto' as PreferredEngineSetting,
   activeLlmModelId: '',
   whisperEnabled: false,
   activeWhisperModelId: 'whisper-tiny-en-q5_1',
@@ -56,6 +66,7 @@ function dtoToPatch(dto: SettingsDto) {
     theme: dto.theme,
     hapticsEnabled: dto.hapticsEnabled,
     aiProfile: dto.aiProfile,
+    preferredEngine: dto.preferredEngine,
     activeLlmModelId: dto.activeLlmModelId,
     whisperEnabled: dto.whisperEnabled,
     activeWhisperModelId: dto.activeWhisperModelId,
@@ -120,6 +131,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => {
     async setAiProfile(profile: AiProfileSetting) {
       return runUpdate(() =>
         getAppRuntime().controller.settings.setAiProfile(profile),
+      );
+    },
+
+    async setPreferredEngine(engine: PreferredEngineSetting) {
+      return runUpdate(() =>
+        getAppRuntime().controller.settings.setPreferredEngine(engine),
       );
     },
 

@@ -33,6 +33,11 @@ export type ModelStatus =
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type AiProfileSetting = 'tier2_only' | 'light' | 'smart';
+export type PreferredEngineSetting =
+  | 'auto'
+  | 'apple_fm'
+  | 'local_llm'
+  | 'rule_only';
 
 export interface SchemaMigrationRow {
   version: number;
@@ -427,6 +432,7 @@ export interface SettingsDto {
   theme: ThemeMode;
   hapticsEnabled: boolean;
   aiProfile: AiProfileSetting;
+  preferredEngine: PreferredEngineSetting;
   activeLlmModelId: string;
   whisperEnabled: boolean;
   activeWhisperModelId: string;

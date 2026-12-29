@@ -741,7 +741,7 @@ describe('Tier 1 — F13: Data Portability (CSV Export, JSON Backup & Validated 
     const counts = validation.counts!;
     expect(counts.transactions ?? counts.transactionCount).toBe(1);
     expect(counts.accounts ?? counts.accountCount).toBe(5);
-    expect(counts.categories ?? counts.categoryCount).toBe(16);
+    expect(counts.categories ?? counts.categoryCount).toBe(23);
   });
 
   it('T1-F13-05: full JSON backup -> fresh DB restore achieves 100% parity across all state', async () => {

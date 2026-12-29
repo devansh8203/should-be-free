@@ -168,6 +168,12 @@ describe('M4 Expo Router Screens (Real node:sqlite AppRuntime)', () => {
     await renderScreen(<AiSettingsScreen />);
     expect(screen.getByTestId('ai-privacy-panel')).toBeTruthy();
 
+    await fireEvent.press(screen.getByTestId('preferred-engine-local_llm'));
+    await waitFor(() => {
+      expect(useSettingsStore.getState().preferredEngine).toBe('local_llm');
+      expect(screen.getByTestId('preferred-engine-local-hint')).toBeTruthy();
+    });
+
     await fireEvent.press(screen.getByTestId('ai-profile-tier2_only'));
     await waitFor(() => {
       expect(useSettingsStore.getState().aiProfile).toBe('tier2_only');

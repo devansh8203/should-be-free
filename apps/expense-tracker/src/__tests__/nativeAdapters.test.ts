@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import {
+  compileActionRegistryToRootSchema,
   createAppleFMProvider,
   createLlamaRnProvider,
   createOsSttSpeechAdapter,
@@ -29,6 +30,7 @@ import {
   probeNativeAppleFMAvailability,
   resetNativeGuardsCacheForTesting,
 } from '../ai';
+import { normalizeSchemaForAppleFM } from '../ai/appleFMClient';
 
 // Note: avoid unused import check by verifying createNativeAiRuntime below
 import { createNativeAiRuntime } from '../ai/createNativeEngine';
@@ -40,6 +42,7 @@ import {
   seedDefaults,
   type DatabaseDriver,
 } from '../db';
+import { EXPENSE_ACTION_REGISTRY } from '../domain/expenseActions';
 
 describe('M4 Native AI & Speech Adapters', () => {
   afterEach(() => {
@@ -336,6 +339,79 @@ describe('M4 Native AI & Speech Adapters', () => {
       expect(
         res.trace.find((t) => t.tier === 'tier1_llama_rn')?.reason,
       ).toBe('tier2_only_profile');
+    } finally {
+      await driver.closeAsync();
+    }
+  });
+
+  it('normalizeSchemaForAppleFM converts oneOf to anyOf and adds explicit types to const nodes on EXPENSE_ACTION_REGISTRY', () => {
+    const rawRoot = compileActionRegistryToRootSchema(EXPENSE_ACTION_REGISTRY);
+    const normalized = normalizeSchemaForAppleFM(rawRoot) as {
+      properties: {
+        actions: {
+          items: {
+            oneOf?: unknown;
+            anyOf?: {
+              properties: {
+                action: { type?: string; const?: string };
+              };
+            }[];
+          };
+        };
+      };
+    };
+
+    const rawText = JSON.stringify(normalized);
+    expect(rawText).not.toContain('"oneOf"');
+
+    const variants = normalized.properties.actions.items.anyOf;
+    expect(Array.isArray(variants)).toBe(true);
+    expect(variants!.length).toBe(EXPENSE_ACTION_REGISTRY.tools.length);
+    for (const variant of variants!) {
+      expect(variant.properties.action.type).toBe('string');
+      expect(typeof variant.properties.action.const).toBe('string');
+    }
+  });
+
+  it('createNativeAiRuntime gates Tier 0/1 based on preferred_engine setting', async () => {
+    const driver: DatabaseDriver = await createNodeSqliteDriver(':memory:');
+    try {
+      await runMigrations(driver);
+      await seedDefaults(driver);
+      const settingsRepo = createSettingsRepository(driver);
+      const modelRegistryRepo = createModelRegistryRepository(driver);
+      const nativeAi = createNativeAiRuntime({
+        modelRegistryRepo,
+        settingsRepo,
+      });
+
+      const ctx = {
+        referenceDateIso: '2026-12-29',
+        timezone: 'Asia/Kolkata',
+        locale: 'en-IN',
+      };
+
+      await settingsRepo.set('preferred_engine', 'local_llm');
+      const localRes = await nativeAi.engine.parseText('Paid 120 for chai', ctx);
+      expect(
+        localRes.trace.find((t) => t.tier === 'tier0_apple_fm')?.reason,
+      ).toBe('preferred_engine_local_llm');
+
+      await settingsRepo.set('preferred_engine', 'apple_fm');
+      const appleRes = await nativeAi.engine.parseText('Paid 120 for chai', ctx);
+      expect(
+        appleRes.trace.find((t) => t.tier === 'tier1_llama_rn')?.reason,
+      ).toBe('preferred_engine_apple_fm');
+
+      await settingsRepo.set('preferred_engine', 'rule_only');
+      const ruleRes = await nativeAi.engine.parseText('Paid 120 for chai', ctx);
+      expect(ruleRes.tierUsed).toBe('tier2_deterministic');
+      expect(
+        ruleRes.trace.find((t) => t.tier === 'tier0_apple_fm')?.reason,
+      ).toBe('preferred_engine_rule_only');
+      expect(
+        ruleRes.trace.find((t) => t.tier === 'tier1_llama_rn')?.reason,
+      ).toBe('preferred_engine_rule_only');
     } finally {
       await driver.closeAsync();
     }

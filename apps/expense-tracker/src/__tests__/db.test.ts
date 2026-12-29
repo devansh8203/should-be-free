@@ -8,6 +8,7 @@ import {
   seedDefaults,
   type DatabaseDriver,
 } from '../db';
+import { MIGRATIONS } from '../db/migrations';
 
 describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
   let driver: DatabaseDriver;
@@ -23,7 +24,7 @@ describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
     await driver.closeAsync();
   });
 
-  it('creates all 8 canonical tables, 9 indexes, PRAGMA foreign_keys=1, and user_version=1 idempotently', async () => {
+  it('creates all 8 canonical tables, 9 indexes, PRAGMA foreign_keys=1, and user_version=2 idempotently', async () => {
     const tables = await driver.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC",
     );
@@ -45,7 +46,7 @@ describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
     const uvRow = await driver.getFirstAsync<{ user_version: number }>(
       'PRAGMA user_version',
     );
-    expect(uvRow?.user_version).toBe(1);
+    expect(uvRow?.user_version).toBe(2);
 
     // Re-running migrations and seedDefaults must be strictly idempotent
     const secondMig = await runMigrations(driver, fixedNow);
@@ -55,7 +56,7 @@ describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
     const accountsRepo = createAccountsRepository(driver, fixedNow);
     const categoriesRepo = createCategoriesRepository(driver, fixedNow);
     expect((await accountsRepo.list(true)).length).toBe(5);
-    expect((await categoriesRepo.list(undefined, true)).length).toBe(16);
+    expect((await categoriesRepo.list(undefined, true)).length).toBe(23);
   });
 
   it('enforces account validation, wallet alias, default switching, and last-account archive protection', async () => {
@@ -112,7 +113,7 @@ describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
     ]);
     expect(reordered[0].id).toBe(petCare.id);
     expect(reordered[1].id).toBe('cat_chai_snacks');
-    expect(reordered.length).toBe(17);
+    expect(reordered.length).toBe(24);
   });
 
   it('enforces DB CHECK constraints, escaped SQL search, live balances, and Net Worth invariance', async () => {
@@ -224,5 +225,39 @@ describe('SQLite DB Layer, Migrations, Seeders & Repositories', () => {
     );
     expect(k1?.value).toBe('v1');
     expect(k2?.value).toBe('v2');
+  });
+
+  it('migrates an existing v1 database to v2 refined categories without dropping custom keywords', async () => {
+    const legacy = await createNodeSqliteDriver(':memory:');
+    try {
+      await legacy.execAsync(
+        'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;',
+      );
+      await runMigrations(legacy, fixedNow, [MIGRATIONS[0]]);
+      await legacy.runAsync(
+        `INSERT INTO categories (id, name, type, icon, color, keywords_json, is_system, is_archived, sort_order, created_at, updated_at)
+         VALUES ('cat_other_expense', 'Other', 'expense', 'circle-ellipsis', '#64748B', ?, 1, 0, 12, '2026-03-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z')`,
+        [JSON.stringify(['misc', 'haircut', 'my_custom_kw'])],
+      );
+
+      const res = await runMigrations(legacy, fixedNow);
+      expect(res.appliedVersions).toEqual([2]);
+
+      const categoriesRepo = createCategoriesRepository(legacy, fixedNow);
+      const all = await categoriesRepo.list(undefined, true);
+      expect(all.length).toBe(23);
+
+      const other = all.find((c) => c.id === 'cat_other_expense');
+      expect(other?.keywords).not.toContain('haircut');
+      expect(other?.keywords).toContain('my_custom_kw');
+
+      const personalCare = all.find((c) => c.id === 'cat_personal_care');
+      expect(personalCare?.keywords).toContain('haircut');
+
+      const homeKitchen = all.find((c) => c.id === 'cat_home_kitchen');
+      expect(homeKitchen?.keywords).toContain('knife');
+    } finally {
+      await legacy.closeAsync();
+    }
   });
 });
