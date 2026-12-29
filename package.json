@@ -1,0 +1,34 @@
+{
+  "name": "should-be-free",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspace=@should-be-free/local-action-engine && npm run typecheck --workspace=@should-be-free/expense-tracker",
+    "lint": "eslint .",
+    "test": "npm run test:engine && npm run test:app",
+    "test:engine": "npm test --workspace=@should-be-free/local-action-engine",
+    "test:app": "npm test --workspace=@should-be-free/expense-tracker",
+    "test:e2e": "jest --config tests/e2e/jest.config.js",
+    "prebuild:android": "npm run prebuild:android --workspace=@should-be-free/expense-tracker",
+    "prebuild:ios": "npm run prebuild:ios --workspace=@should-be-free/expense-tracker"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "globals": "^16.0.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.16",
+    "typescript": "~6.0.3"
+  },
+  "allowScripts": {
+    "llama.rn@0.13.1": true
+  }
+}

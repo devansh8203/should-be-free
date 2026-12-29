@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "ignoreDeprecations": "6.0",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node", "jest"],
+    "baseUrl": "../..",
+    "paths": {
+      "@should-be-free/local-action-engine": [
+        "packages/local-action-engine/src/index.ts"
+      ],
+      "@should-be-free/local-action-engine/*": [
+        "packages/local-action-engine/src/*"
+      ],
+      "@expense-tracker/*": ["apps/expense-tracker/src/*"],
+      "@should-be-free/expense-tracker/*": ["apps/expense-tracker/src/*"]
+    }
+  },
+  "include": ["./**/*.ts"]
+}
