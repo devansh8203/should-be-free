@@ -35,6 +35,15 @@ jobs:
         working-directory: apps/expense-tracker/ios
         run: pod install --repo-update
 
+      - name: Select latest Xcode
+        run: |
+          echo "Available Xcodes:"
+          ls -d /Applications/Xcode*.app || true
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Selecting: $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE"
+          xcodebuild -version
+
       - name: Build unsigned iOS beta archive (device check)
         working-directory: apps/expense-tracker/ios
         run: |
@@ -55,11 +64,11 @@ jobs:
           RC=${PIPESTATUS[0]}
           if [ "$RC" -ne 0 ]; then
             echo "=== XCODEBUILD ERRORS (exit $RC) ==="
-            grep -E '(error:|fatal error:|BUILD FAILED|\*\* BUILD FAILED \*\*)' /tmp/xcodebuild.log | tail -n 40 || true
+            grep -B 1 -A 6 -E '(error:|fatal error:|BUILD FAILED)' /tmp/xcodebuild.log | tail -n 60 || true
             {
               echo "### xcodebuild errors (exit $RC)"
               echo '```'
-              grep -E '(error:|fatal error:|BUILD FAILED)' /tmp/xcodebuild.log | tail -n 40 || true
+              grep -B 1 -A 6 -E '(error:|fatal error:|BUILD FAILED)' /tmp/xcodebuild.log | tail -n 60 || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             exit "$RC"
