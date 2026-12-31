@@ -89,26 +89,34 @@ export default function SettingsHubScreen(): React.JSX.Element {
         <View
           style={[
             styles.privacyBanner,
+            theme.shadows.hero,
             {
-              backgroundColor: theme.colors.accent.soft,
-              borderRadius: theme.radii.lg,
+              backgroundColor: theme.colors.bg.hero,
+              borderRadius: theme.radii.xl,
             },
           ]}
         >
-          <ShieldCheck size={20} color={theme.colors.accent.primary} />
+          <View
+            style={[
+              styles.privacyIconBox,
+              { backgroundColor: theme.colors.bg.heroSurface },
+            ]}
+          >
+            <ShieldCheck size={20} color={theme.colors.accent.primary} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text
               style={[
                 TYPOGRAPHY.subheading,
-                { color: theme.colors.accent.primary },
+                { color: theme.colors.text.heroPrimary },
               ]}
             >
-              100% Local & Private
+              100% Local &amp; Private
             </Text>
             <Text
               style={[
                 TYPOGRAPHY.caption,
-                { color: theme.colors.text.primary, marginTop: 2 },
+                { color: theme.colors.text.heroSecondary, marginTop: 2 },
               ]}
             >
               All data lives in on-device SQLite. Zero accounts, zero cloud
@@ -120,9 +128,9 @@ export default function SettingsHubScreen(): React.JSX.Element {
         <View
           style={[
             styles.groupCard,
+            theme.shadows.card,
             {
               backgroundColor: theme.colors.bg.surface,
-              borderColor: theme.colors.border.hairline,
               borderRadius: theme.radii.xl,
             },
           ]}
@@ -194,23 +202,29 @@ const styles = StyleSheet.create({
   privacyBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: 14,
+    padding: 16,
+  },
+  privacyIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   groupCard: {
-    borderWidth: 1,
     overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 15,
     gap: 12,
   },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

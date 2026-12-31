@@ -63,6 +63,7 @@ async function buildVoiceRuntimeContext(
   >;
   defaultCurrency: string;
   aiProfile: 'tier2_only' | 'light' | 'smart';
+  preferredEngine: 'auto' | 'apple_fm' | 'local_llm' | 'rule_only';
   whisperEnabled: boolean;
 }> {
   const [accounts, categories, settings] = await Promise.all([
@@ -95,6 +96,7 @@ async function buildVoiceRuntimeContext(
     categories,
     defaultCurrency: settings.defaultCurrency,
     aiProfile: settings.aiProfile,
+    preferredEngine: settings.preferredEngine,
     whisperEnabled: settings.whisperEnabled,
     context: {
       referenceDateIso: refDate,
@@ -119,6 +121,47 @@ async function buildVoiceRuntimeContext(
       },
     },
   };
+}
+
+function formatTraceReason(
+  result: MappedCaptureResult,
+): string | null {
+  const activeTierTrace = result.trace.find(
+    (entry) =>
+      entry.tier === result.tierUsed &&
+      (entry.status === 'failed' || entry.status === 'skipped'),
+  );
+  const candidate =
+    activeTierTrace ??
+    result.trace.find(
+      (entry) =>
+        entry.tier !== 'tier2_deterministic' &&
+        (entry.status === 'failed' || entry.status === 'skipped'),
+    );
+  if (!candidate) {
+    return null;
+  }
+
+  const label =
+    candidate.tier === 'tier0_apple_fm' ? 'Apple FM' : 'Local LLM';
+  const reason = candidate.reason ?? 'unknown_error';
+
+  if (reason === 'model_not_downloaded') {
+    return `${label} isn't ready (${reason}). Download a model in Settings → AI & Voice Engine.`;
+  }
+  if (reason === 'low_battery') {
+    return `${label} was skipped due to low battery. Charge your phone or switch engine in Settings.`;
+  }
+  if (reason === 'timeout') {
+    return `${label} timed out. Retry, pick a smaller model, or switch engine in Settings.`;
+  }
+  if (reason === 'preferred_engine_apple_fm' || reason === 'preferred_engine_local_llm') {
+    return null;
+  }
+  if (candidate.status === 'failed' || candidate.status === 'skipped') {
+    return `${label} ${candidate.status} (${reason}). Retry or switch engine in Settings.`;
+  }
+  return null;
 }
 
 const createInitialCaptureState = () => ({
@@ -183,6 +226,7 @@ export const useCaptureStore = create<CaptureState>()((set, get) => {
       return;
     }
 
+    const strictLlmError = formatTraceReason(result);
     set({
       mode: 'error',
       intent: 'unparsed',
@@ -191,6 +235,7 @@ export const useCaptureStore = create<CaptureState>()((set, get) => {
       activeEditProposal: null,
       activeDeleteProposal: null,
       errorMessage:
+        strictLlmError ??
         "Couldn't understand an expense, income, or transfer. Try e.g. '120 chai via UPI'.",
     });
   };
@@ -211,6 +256,9 @@ export const useCaptureStore = create<CaptureState>()((set, get) => {
         errorMessage: null,
         needsWhisperPrompt: false,
       });
+
+      // Warm up local GGUF context in parallel while the user is speaking.
+      void runtime.preloadActiveLlm?.().catch(() => undefined);
 
       try {
         const { context } = await buildVoiceRuntimeContext(
@@ -265,16 +313,58 @@ export const useCaptureStore = create<CaptureState>()((set, get) => {
           return null;
         }
 
-        // Enforce tier2_only even if an external/mock engine ignored settingsRepo
+        // Enforce explicit engine selection (Option A: no silent fallback to Rule Parser)
+        // even if an external/mock engine ignored settingsRepo.
+        const forceTier2 =
+          ctxBundle.preferredEngine === 'rule_only' ||
+          (ctxBundle.preferredEngine === 'auto' &&
+            ctxBundle.aiProfile === 'tier2_only');
+        const requiredLlmTier =
+          ctxBundle.preferredEngine === 'apple_fm'
+            ? 'tier0_apple_fm'
+            : ctxBundle.preferredEngine === 'local_llm'
+              ? 'tier1_llama_rn'
+              : null;
+
         let mapped: MappedCaptureResult;
         if (
-          ctxBundle.aiProfile === 'tier2_only' &&
+          forceTier2 &&
           engineResult.tierUsed !== 'tier2_deterministic'
         ) {
           mapped = await runtime.controller.captureText(
             transcript,
             ctxBundle.context.referenceDateIso,
           );
+        } else if (
+          requiredLlmTier &&
+          engineResult.tierUsed !== requiredLlmTier
+        ) {
+          const alreadyAttempted = engineResult.trace.some(
+            (entry) =>
+              entry.tier === requiredLlmTier &&
+              (entry.status === 'failed' || entry.status === 'skipped'),
+          );
+          if (alreadyAttempted) {
+            mapped = await mapProposalsToAppResult(
+              {
+                ...engineResult,
+                proposals: [],
+                tierUsed: requiredLlmTier,
+              },
+              {
+                accounts: ctxBundle.accounts,
+                categories: ctxBundle.categories,
+                defaultCurrency: ctxBundle.defaultCurrency,
+                referenceDateIso: ctxBundle.context.referenceDateIso,
+                transactionsRepo: runtime.controller.transactions,
+              },
+            );
+          } else {
+            mapped = await runtime.controller.captureText(
+              transcript,
+              ctxBundle.context.referenceDateIso,
+            );
+          }
         } else {
           mapped = await mapProposalsToAppResult(engineResult, {
             accounts: ctxBundle.accounts,

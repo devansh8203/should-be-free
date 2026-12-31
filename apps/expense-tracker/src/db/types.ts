@@ -38,6 +38,7 @@ export type PreferredEngineSetting =
   | 'apple_fm'
   | 'local_llm'
   | 'rule_only';
+export type PreferredSttEngineSetting = 'auto' | 'os_stt' | 'whisper';
 
 export interface SchemaMigrationRow {
   version: number;
@@ -435,6 +436,7 @@ export interface SettingsDto {
   preferredEngine: PreferredEngineSetting;
   activeLlmModelId: string;
   whisperEnabled: boolean;
+  preferredSttEngine: PreferredSttEngineSetting;
   activeWhisperModelId: string;
   wifiOnlyDownloads: boolean;
   gpuDisabled: boolean;

@@ -10,6 +10,8 @@ export interface ThemeColors {
     surface: string;
     subtle: string;
     elevated: string;
+    hero: string;
+    heroSurface: string;
   };
   border: {
     hairline: string;
@@ -20,6 +22,8 @@ export interface ThemeColors {
     secondary: string;
     muted: string;
     inverse: string;
+    heroPrimary: string;
+    heroSecondary: string;
   };
   accent: {
     primary: string;
@@ -40,69 +44,77 @@ export interface ThemeColors {
 
 export const LIGHT_COLORS: ThemeColors = {
   bg: {
-    canvas: '#FAF9F6',
+    canvas: '#F4F6FA',
     surface: '#FFFFFF',
-    subtle: '#F3F2EE',
+    subtle: '#ECEFF5',
     elevated: '#FFFFFF',
+    hero: '#0F172A',
+    heroSurface: '#1E293B',
   },
   border: {
-    hairline: '#E6E4DD',
-    strong: '#D1CFC7',
+    hairline: '#E6EAF2',
+    strong: '#CBD5E1',
   },
   text: {
-    primary: '#18181B',
+    primary: '#0F172A',
     secondary: '#64748B',
     muted: '#94A3B8',
     inverse: '#FFFFFF',
+    heroPrimary: '#FFFFFF',
+    heroSecondary: '#94A3B8',
   },
   accent: {
-    primary: '#0F766E',
-    soft: '#CCFBF1',
+    primary: '#10B981',
+    soft: '#ECFDF5',
     onPrimary: '#FFFFFF',
   },
   semantic: {
-    expense: '#DC2626',
-    expenseSoft: '#FEE2E2',
-    income: '#16A34A',
-    incomeSoft: '#DCFCE7',
-    transfer: '#4F46E5',
-    transferSoft: '#E0E7FF',
-    warning: '#D97706',
-    warningSoft: '#FEF3C7',
+    expense: '#F43F5E',
+    expenseSoft: '#FFF1F2',
+    income: '#10B981',
+    incomeSoft: '#ECFDF5',
+    transfer: '#6366F1',
+    transferSoft: '#EEF2FF',
+    warning: '#F59E0B',
+    warningSoft: '#FFFBEB',
   },
 };
 
 export const DARK_COLORS: ThemeColors = {
   bg: {
-    canvas: '#111315',
-    surface: '#1B1E22',
-    subtle: '#24282E',
-    elevated: '#22262C',
+    canvas: '#0B0F17',
+    surface: '#141A24',
+    subtle: '#1C2432',
+    elevated: '#18202C',
+    hero: '#162032',
+    heroSurface: '#223047',
   },
   border: {
-    hairline: '#2E333B',
-    strong: '#3F4652',
+    hairline: '#1F2937',
+    strong: '#334155',
   },
   text: {
-    primary: '#F4F4F5',
+    primary: '#F8FAFC',
     secondary: '#94A3B8',
     muted: '#64748B',
-    inverse: '#111315',
+    inverse: '#0B0F17',
+    heroPrimary: '#F8FAFC',
+    heroSecondary: '#94A3B8',
   },
   accent: {
-    primary: '#14B8A6',
-    soft: '#134E4A',
-    onPrimary: '#042F2E',
+    primary: '#34D399',
+    soft: '#06281E',
+    onPrimary: '#042117',
   },
   semantic: {
-    expense: '#F87171',
-    expenseSoft: '#450A0A',
-    income: '#4ADE80',
-    incomeSoft: '#052E16',
+    expense: '#FB7185',
+    expenseSoft: '#35101A',
+    income: '#34D399',
+    incomeSoft: '#06281E',
     transfer: '#818CF8',
-    transferSoft: '#1E1B4B',
+    transferSoft: '#1B1E3E',
     warning: '#FBBF24',
-    warningSoft: '#451A03',
+    warningSoft: '#352208',
   },
 };
 
@@ -117,11 +129,35 @@ export const SPACING = {
 } as const;
 
 export const RADII = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 24,
   pill: 999,
+} as const;
+
+export const SHADOWS = {
+  card: {
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  hero: {
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.18,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+  },
+  dock: {
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
 } as const;
 
 export interface AppTheme {
@@ -129,6 +165,7 @@ export interface AppTheme {
   colors: ThemeColors;
   spacing: typeof SPACING;
   radii: typeof RADII;
+  shadows: typeof SHADOWS;
 }
 
 export function resolveTheme(
@@ -149,6 +186,7 @@ export function resolveTheme(
     colors: mode === 'dark' ? DARK_COLORS : LIGHT_COLORS,
     spacing: SPACING,
     radii: RADII,
+    shadows: SHADOWS,
   };
 }
 

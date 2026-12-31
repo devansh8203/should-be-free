@@ -24,6 +24,7 @@ import {
 import type {
   AiProfileSetting,
   PreferredEngineSetting,
+  PreferredSttEngineSetting,
 } from '../../src/db/types';
 import { useAiStore, useSettingsStore } from '../../src/state';
 import {
@@ -34,6 +35,35 @@ import {
   TYPOGRAPHY,
   useAppTheme,
 } from '../../src/theme';
+
+const PREFERRED_STT_ENGINES: readonly {
+  value: PreferredSttEngineSetting;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    value: 'auto',
+    label: 'Auto (Device Speech → Whisper)',
+    desc: 'Uses built-in offline speech first, falls back to Whisper',
+  },
+  {
+    value: 'os_stt',
+    label: 'Device Speech Only',
+    desc: 'Built-in Apple / Google offline dictation (0 MB)',
+  },
+  {
+    value: 'whisper',
+    label: 'Whisper (On-Device)',
+    desc: 'Forces your active Whisper model (better for accents)',
+  },
+];
+
+const DEFAULT_VOICE_LOCALES: readonly { code: string; label: string }[] = [
+  { code: 'en-IN', label: 'India (en-IN)' },
+  { code: 'en-GB', label: 'UK (en-GB)' },
+  { code: 'en-US', label: 'US (en-US)' },
+  { code: 'en-AU', label: 'Australia (en-AU)' },
+];
 
 const PREFERRED_ENGINES: readonly {
   value: PreferredEngineSetting;
@@ -112,16 +142,22 @@ export default function AiSettingsScreen(): React.JSX.Element {
 
   const aiProfile = useSettingsStore((s) => s.aiProfile);
   const preferredEngine = useSettingsStore((s) => s.preferredEngine);
+  const locale = useSettingsStore((s) => s.locale);
   const activeLlmModelId = useSettingsStore((s) => s.activeLlmModelId);
   const whisperEnabled = useSettingsStore((s) => s.whisperEnabled);
+  const preferredSttEngine = useSettingsStore((s) => s.preferredSttEngine);
   const activeWhisperModelId = useSettingsStore((s) => s.activeWhisperModelId);
   const wifiOnlyDownloads = useSettingsStore((s) => s.wifiOnlyDownloads);
   const gpuDisabled = useSettingsStore((s) => s.gpuDisabled);
 
   const setAiProfile = useSettingsStore((s) => s.setAiProfile);
   const setPreferredEngine = useSettingsStore((s) => s.setPreferredEngine);
+  const setLocale = useSettingsStore((s) => s.setLocale);
   const setActiveLlmModelId = useSettingsStore((s) => s.setActiveLlmModelId);
   const setWhisperEnabled = useSettingsStore((s) => s.setWhisperEnabled);
+  const setPreferredSttEngine = useSettingsStore(
+    (s) => s.setPreferredSttEngine,
+  );
   const setActiveWhisperModelId = useSettingsStore(
     (s) => s.setActiveWhisperModelId,
   );
@@ -142,6 +178,38 @@ export default function AiSettingsScreen(): React.JSX.Element {
     () => new Map(registryRecords.map((r) => [r.modelId, r])),
     [registryRecords],
   );
+  const voiceLocaleOptions = useMemo(() => {
+    const seen = new Set(DEFAULT_VOICE_LOCALES.map((l) => l.code.toLowerCase()));
+    const extras = osSttLocales
+      .filter((code) => code.toLowerCase().startsWith('en-'))
+      .filter((code) => {
+        const lower = code.toLowerCase();
+        if (seen.has(lower)) {
+          return false;
+        }
+        seen.add(lower);
+        return true;
+      })
+      .slice(0, 6)
+      .map((code) => ({ code, label: code }));
+    return [...DEFAULT_VOICE_LOCALES, ...extras];
+  }, [osSttLocales]);
+  const hasInstalledWhisper = useMemo(
+    () =>
+      installedModels.some((m) =>
+        catalog.some((c) => c.id === m.id && c.kind === 'whisper_ggml'),
+      ),
+    [catalog, installedModels],
+  );
+  const isSelectedLocaleInstalledOffline = useMemo(() => {
+    if (osSttLocales.length === 0) {
+      return true;
+    }
+    const target = locale.toLowerCase().replace('_', '-');
+    return osSttLocales.some(
+      (c) => c.toLowerCase().replace('_', '-') === target,
+    );
+  }, [locale, osSttLocales]);
 
   const activeTier = capabilities?.activeTier ?? 'tier2_deterministic';
 
@@ -420,7 +488,7 @@ export default function AiSettingsScreen(): React.JSX.Element {
               testID="ai-whisper-switch"
               value={whisperEnabled}
               onValueChange={(v) => {
-                void setWhisperEnabled(v);
+                void setWhisperEnabled(v).then(() => refreshCapabilities());
               }}
             />
           </View>
@@ -460,6 +528,158 @@ export default function AiSettingsScreen(): React.JSX.Element {
               }}
             />
           </View>
+        </View>
+
+        <View
+          testID="ai-stt-card"
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.bg.surface,
+              borderColor: theme.colors.border.hairline,
+              borderRadius: theme.radii.xl,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              TYPOGRAPHY.subheading,
+              { color: theme.colors.text.primary },
+            ]}
+          >
+            Voice Recognition (STT)
+          </Text>
+          <Text
+            style={[TYPOGRAPHY.caption, { color: theme.colors.text.secondary }]}
+          >
+            Choose which speech-to-text engine and accent locale listens to your
+            voice.
+          </Text>
+          <View style={styles.profileCol}>
+            {PREFERRED_STT_ENGINES.map((stt) => {
+              const active = preferredSttEngine === stt.value;
+              return (
+                <Pressable
+                  key={stt.value}
+                  testID={`preferred-stt-${stt.value}`}
+                  onPress={() => {
+                    void setPreferredSttEngine(stt.value).then(() =>
+                      refreshCapabilities(),
+                    );
+                  }}
+                  style={[
+                    styles.profileOption,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.accent.soft
+                        : theme.colors.bg.subtle,
+                      borderColor: active
+                        ? theme.colors.accent.primary
+                        : theme.colors.border.hairline,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      TYPOGRAPHY.bodyMedium,
+                      {
+                        color: active
+                          ? theme.colors.accent.primary
+                          : theme.colors.text.primary,
+                      },
+                    ]}
+                  >
+                    {stt.label}
+                  </Text>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.caption,
+                      { color: theme.colors.text.secondary },
+                    ]}
+                  >
+                    {stt.desc}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {preferredSttEngine === 'whisper' && !hasInstalledWhisper ? (
+            <Text
+              testID="preferred-stt-whisper-hint"
+              style={[
+                TYPOGRAPHY.caption,
+                { color: theme.colors.semantic.expense },
+              ]}
+            >
+              Download a Whisper model below to use it (falls back to Device
+              Speech until then). For Indian & regional accents, try Whisper
+              Small Q5_1 (190 MB).
+            </Text>
+          ) : null}
+
+          <Text
+            style={[
+              TYPOGRAPHY.caption,
+              {
+                color: theme.colors.text.secondary,
+                fontWeight: '600',
+                paddingTop: 4,
+              },
+            ]}
+          >
+            Voice Accent / Locale
+          </Text>
+          <View style={styles.localeWrap}>
+            {voiceLocaleOptions.map((opt) => {
+              const active =
+                locale.toLowerCase().replace('_', '-') ===
+                opt.code.toLowerCase().replace('_', '-');
+              return (
+                <Pressable
+                  key={opt.code}
+                  testID={`voice-locale-${opt.code}`}
+                  onPress={() => {
+                    void setLocale(opt.code).then(() => refreshCapabilities());
+                  }}
+                  style={[
+                    styles.localeChip,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.accent.primary
+                        : theme.colors.bg.subtle,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      TYPOGRAPHY.caption,
+                      {
+                        color: active
+                          ? theme.colors.accent.onPrimary
+                          : theme.colors.text.primary,
+                        fontWeight: '600',
+                      },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!isSelectedLocaleInstalledOffline &&
+          preferredSttEngine !== 'whisper' ? (
+            <Text
+              style={[
+                TYPOGRAPHY.caption,
+                { color: theme.colors.text.secondary },
+              ]}
+            >
+              {locale} isn&apos;t installed offline on this device — Device
+              Speech falls back to en-US. Switch to Whisper or download an
+              offline pack in system settings.
+            </Text>
+          ) : null}
         </View>
 
         <View
@@ -959,6 +1179,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     gap: 2,
+  },
+  localeWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  localeChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   switchRow: {
     flexDirection: 'row',

@@ -9,7 +9,10 @@ import type {
 export interface LlamaContextInitParams {
   model: string;
   n_ctx: number;
+  n_batch?: number;
+  n_parallel?: number;
   n_gpu_layers: number;
+  flash_attn_type?: 'auto' | 'on' | 'off';
   cache_type_k: 'q8_0';
   cache_type_v: 'q8_0';
   use_mmap: boolean;
@@ -26,6 +29,7 @@ export interface LlamaCompletionParams {
   messages: LlamaCompletionMessage[];
   grammar: string;
   enable_thinking: false;
+  reasoning_format?: 'none';
   temperature: number;
   n_predict: number;
   stop?: string[];
@@ -58,6 +62,8 @@ export interface LlamaRnProviderConfig {
   onGpuFallback?: () => Promise<void> | void;
   recommendedStopTokens?: string[];
   defaultTimeoutMs?: number;
+  /** Skip clearCache(true) for non-hybrid pure-attention models to reuse KV prefix cache. */
+  skipClearCache?: boolean;
 }
 
 interface PendingLlamaCompletion {
@@ -73,8 +79,10 @@ export class LlamaRnProvider implements LLMProvider {
   private readonly onGpuFallback?: () => Promise<void> | void;
   private readonly recommendedStopTokens?: string[];
   private readonly defaultTimeoutMs: number;
+  private readonly skipClearCache: boolean;
   private ctx: LlamaContextLike | null = null;
   private loadedModelUri: string | null = null;
+  private preloadPromise: Promise<void> | null = null;
   private activeCompletions = new Set<PendingLlamaCompletion>();
   private cancelEpoch = 0;
 
@@ -85,10 +93,33 @@ export class LlamaRnProvider implements LLMProvider {
     this.onGpuFallback = config.onGpuFallback;
     this.recommendedStopTokens = config.recommendedStopTokens;
     this.defaultTimeoutMs = config.defaultTimeoutMs ?? DEFAULT_TIER1_TIMEOUT_MS;
+    this.skipClearCache = config.skipClearCache ?? false;
   }
 
   public isGpuDisabled(): boolean {
     return this.gpuDisabled;
+  }
+
+  public async preload(): Promise<void> {
+    if (!this.bindings || !this.getModelUri) {
+      return;
+    }
+    if (this.preloadPromise) {
+      return this.preloadPromise;
+    }
+    this.preloadPromise = (async () => {
+      try {
+        const uri = await this.getModelUri?.();
+        if (uri) {
+          await this.ensureContext(uri);
+        }
+      } catch {
+        // Best-effort warmup; real errors surface during generate()
+      } finally {
+        this.preloadPromise = null;
+      }
+    })();
+    return this.preloadPromise;
   }
 
   public async isAvailable(): Promise<LLMProviderAvailability> {
@@ -124,7 +155,10 @@ export class LlamaRnProvider implements LLMProvider {
 
     const baseParams: Omit<LlamaContextInitParams, 'n_gpu_layers'> = {
       model: modelUri,
-      n_ctx: 2048,
+      n_ctx: 1024,
+      n_batch: 512,
+      n_parallel: 1,
+      flash_attn_type: 'auto',
       cache_type_k: 'q8_0',
       cache_type_v: 'q8_0',
       use_mmap: true,
@@ -199,7 +233,9 @@ export class LlamaRnProvider implements LLMProvider {
           errorMessage: 'Cancelled',
         };
       }
-      await ctx.clearCache(true);
+      if (!this.skipClearCache) {
+        await ctx.clearCache(true);
+      }
       if (isCancelled()) {
         return {
           ok: false,
@@ -216,8 +252,9 @@ export class LlamaRnProvider implements LLMProvider {
         ],
         grammar: req.gbnfGrammar,
         enable_thinking: false,
+        reasoning_format: 'none',
         temperature: req.temperature ?? 0.1,
-        n_predict: req.maxTokens ?? 384,
+        n_predict: req.maxTokens ?? 320,
         ...(this.recommendedStopTokens && this.recommendedStopTokens.length > 0
           ? { stop: this.recommendedStopTokens }
           : {}),

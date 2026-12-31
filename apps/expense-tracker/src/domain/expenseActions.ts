@@ -121,7 +121,7 @@ export function createExpenseActionRegistry(): ActionRegistry {
   return {
     domainName: 'expense-tracker',
     systemPromptPreamble:
-      'Extract structured personal finance actions (log_transactions, edit_transaction, delete_transaction) from English or Indian English/Hinglish utterances. Use ISO YYYY-MM-DD dates anchored to referenceDateIso, positive numeric amounts, and only the provided categories and accounts.',
+      'Extract personal finance actions from English/Hinglish text (including noisy speech-to-text typos, homophones, spoken numbers, and missing punctuation) into compact JSON. Always emit one separate item per expense in log_transactions.items—even across separate sentences, lines, or without "and". Use ISO YYYY-MM-DD anchored to referenceDateIso, strictly positive numeric amounts, and only the provided category and account names. Omit unmentioned optional fields to keep output short.',
     tools: [
       {
         name: 'log_transactions',

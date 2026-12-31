@@ -129,7 +129,10 @@ describe('Providers and LocalActionEngine 3-tier orchestrator', () => {
       bindings: {
         initLlama: async (params) => {
           initCalls.push(params.n_gpu_layers);
-          expect(params.n_ctx).toBe(2048);
+          expect(params.n_ctx).toBe(1024);
+          expect(params.n_parallel).toBe(1);
+          expect(params.n_batch).toBe(512);
+          expect(params.flash_attn_type).toBe('auto');
           expect(params.cache_type_k).toBe('q8_0');
           expect(params.cache_type_v).toBe('q8_0');
           expect(params.use_mmap).toBe(true);
@@ -175,6 +178,44 @@ describe('Providers and LocalActionEngine 3-tier orchestrator', () => {
 
     await provider.release();
     expect(released).toBe(true);
+  });
+
+  it('skips clearCache when skipClearCache is enabled and preloads context cleanly', async () => {
+    const clearCacheCalls: boolean[] = [];
+    let initCalls = 0;
+
+    const provider = new LlamaRnProvider({
+      getModelUri: () => '/models/functiongemma-270m-it-Q4_K_M.gguf',
+      skipClearCache: true,
+      bindings: {
+        initLlama: async () => {
+          initCalls += 1;
+          return {
+            clearCache: async (clearData = false) => {
+              clearCacheCalls.push(clearData);
+            },
+            completion: async () => ({
+              text: '{"actions":[{"action":"log_transactions","arguments":{"items":[{"type":"expense","amount":50,"description":"tea"}]}}]}',
+            }),
+            release: async () => undefined,
+          };
+        },
+      },
+    });
+
+    await provider.preload();
+    expect(initCalls).toBe(1);
+
+    const gen = await provider.generate({
+      systemPrompt: 'sys',
+      userPrompt: '50 tea',
+      jsonSchema: { type: 'object' },
+      gbnfGrammar: 'root ::= "{}"',
+    });
+
+    expect(gen.ok).toBe(true);
+    expect(initCalls).toBe(1);
+    expect(clearCacheCalls).toEqual([]);
   });
 
   it('wraps OS STT and Whisper speech bindings cleanly without native imports', async () => {

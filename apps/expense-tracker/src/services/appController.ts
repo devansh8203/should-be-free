@@ -37,6 +37,7 @@ import type {
   AiProfileSetting,
   CreateTransactionInput,
   PreferredEngineSetting,
+  PreferredSttEngineSetting,
   SettingsDto,
   ThemeMode,
   TransactionDto,
@@ -89,6 +90,11 @@ const VALID_PREFERRED_ENGINES = new Set<PreferredEngineSetting>([
   'apple_fm',
   'local_llm',
   'rule_only',
+]);
+const VALID_PREFERRED_STT_ENGINES = new Set<PreferredSttEngineSetting>([
+  'auto',
+  'os_stt',
+  'whisper',
 ]);
 
 export interface AppEngineConfigInput extends Partial<LocalActionEngineConfig> {
@@ -220,6 +226,9 @@ export interface AppController {
       engine: PreferredEngineSetting | string,
     ): Promise<SettingsDto>;
     setWhisperEnabled(enabled: boolean): Promise<SettingsDto>;
+    setPreferredSttEngine(
+      engine: PreferredSttEngineSetting | string,
+    ): Promise<SettingsDto>;
   };
   portability: {
     exportCsv(filters?: TransactionFilters): Promise<string>;
@@ -288,12 +297,14 @@ export function parseCaptureDeepLink(url: string): ParsedDeepLink | null {
   return null;
 }
 
-function buildEnginePair(
+function buildEngineSuite(
   engineConfig: AppEngineConfigInput | undefined,
   modelManager: ModelManager,
 ): {
   fullEngine: LocalActionEngine;
   tier2OnlyEngine: LocalActionEngine;
+  appleFmOnlyEngine: LocalActionEngine | null;
+  localLlmOnlyEngine: LocalActionEngine | null;
 } {
   const providers = engineConfig?.providers ?? [];
   const tier0Provider =
@@ -331,8 +342,57 @@ function buildEnginePair(
     tier1Provider: undefined,
     preferredTierOrder: ['tier0_apple_fm', 'tier1_llama_rn', 'tier2_deterministic'],
   });
+  const appleFmOnlyEngine = tier0Provider
+    ? createLocalActionEngine({
+        ...baseConfig,
+        tier0Provider,
+        tier1Provider: undefined,
+        tier2Plugin: undefined,
+        preferredTierOrder: ['tier0_apple_fm'],
+      })
+    : null;
+  const localLlmOnlyEngine = tier1Provider
+    ? createLocalActionEngine({
+        ...baseConfig,
+        tier0Provider: undefined,
+        tier1Provider,
+        tier2Plugin: undefined,
+        preferredTierOrder: ['tier1_llama_rn'],
+      })
+    : null;
 
-  return { fullEngine, tier2OnlyEngine };
+  return {
+    fullEngine,
+    tier2OnlyEngine,
+    appleFmOnlyEngine,
+    localLlmOnlyEngine,
+  };
+}
+
+function enforceStrictTierResult(
+  result: EngineParseResult,
+  requiredTier: 'tier0_apple_fm' | 'tier1_llama_rn',
+): EngineParseResult {
+  if (result.tierUsed === requiredTier) {
+    return result;
+  }
+  const hasTierTrace = result.trace.some((entry) => entry.tier === requiredTier);
+  return {
+    ...result,
+    proposals: [],
+    tierUsed: requiredTier,
+    trace: hasTierTrace
+      ? result.trace
+      : [
+          ...result.trace,
+          {
+            tier: requiredTier,
+            status: 'skipped',
+            reason: `fallback_blocked_from_${result.tierUsed}`,
+            latencyMs: 0,
+          },
+        ],
+  };
 }
 
 export function createAppController(
@@ -366,10 +426,8 @@ export function createAppController(
     nowProvider,
   });
 
-  const { fullEngine, tier2OnlyEngine } = buildEnginePair(
-    options.engineConfig,
-    modelManager,
-  );
+  const { fullEngine, tier2OnlyEngine, appleFmOnlyEngine, localLlmOnlyEngine } =
+    buildEngineSuite(options.engineConfig, modelManager);
 
   const undoStore = new Map<string, UndoEntry>();
 
@@ -387,6 +445,52 @@ export function createAppController(
 
     if (forceTier2) {
       return tier2OnlyEngine.parseText(text, context);
+    }
+    if (preferredEngine === 'apple_fm') {
+      if (appleFmOnlyEngine) {
+        return appleFmOnlyEngine.parseText(text, context);
+      }
+      if (options.engine) {
+        const res = await options.engine.parseText(text, context);
+        return enforceStrictTierResult(res, 'tier0_apple_fm');
+      }
+      return {
+        transcript: text,
+        proposals: [],
+        tierUsed: 'tier0_apple_fm',
+        totalLatencyMs: 0,
+        trace: [
+          {
+            tier: 'tier0_apple_fm',
+            status: 'skipped',
+            reason: 'not_configured',
+            latencyMs: 0,
+          },
+        ],
+      };
+    }
+    if (preferredEngine === 'local_llm') {
+      if (localLlmOnlyEngine) {
+        return localLlmOnlyEngine.parseText(text, context);
+      }
+      if (options.engine) {
+        const res = await options.engine.parseText(text, context);
+        return enforceStrictTierResult(res, 'tier1_llama_rn');
+      }
+      return {
+        transcript: text,
+        proposals: [],
+        tierUsed: 'tier1_llama_rn',
+        totalLatencyMs: 0,
+        trace: [
+          {
+            tier: 'tier1_llama_rn',
+            status: 'skipped',
+            reason: 'not_configured',
+            latencyMs: 0,
+          },
+        ],
+      };
     }
     if (options.engine) {
       return options.engine.parseText(text, context);
@@ -821,6 +925,21 @@ export function createAppController(
           );
         }
         await settingsRepo.set('whisper_enabled', enabled ? 'true' : 'false');
+        return settingsRepo.getAll();
+      },
+      async setPreferredSttEngine(
+        engine: PreferredSttEngineSetting | string,
+      ): Promise<SettingsDto> {
+        if (
+          !VALID_PREFERRED_STT_ENGINES.has(
+            engine as PreferredSttEngineSetting,
+          )
+        ) {
+          throw new Error(
+            `Invalid preferredSttEngine "${String(engine)}"; expected auto | os_stt | whisper`,
+          );
+        }
+        await settingsRepo.set('preferred_stt_engine', engine);
         return settingsRepo.getAll();
       },
     },

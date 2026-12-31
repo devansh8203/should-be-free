@@ -7,6 +7,7 @@ import {
   DEFAULT_TIER0_TIMEOUT_MS,
   DEFAULT_TIER1_TIMEOUT_MS,
   getDefaultModelForProfile,
+  getModelById,
   type AppleFMAvailability,
   type LLMProvider,
   type LLMProviderAvailability,
@@ -14,6 +15,7 @@ import {
   type LLMProviderResponse,
   type LocalActionEngine,
   type ModelManager,
+  type SpeechAdapter,
 } from '@should-be-free/local-action-engine';
 
 import type { ModelRegistryRepository } from '../db/repositories/modelRegistryRepo';
@@ -46,8 +48,11 @@ export interface CreateNativeAiRuntimeOptions {
 
 export interface NativeAiRuntime {
   engine: LocalActionEngine;
+  tier0Provider: LLMProvider;
+  tier1Provider: LLMProvider;
   modelManager: ModelManager;
   appleFMAvailabilityProbe: () => Promise<AppleFMAvailability>;
+  preloadActiveLlm: () => Promise<void>;
 }
 
 export function createNativeAiRuntime(
@@ -152,11 +157,13 @@ export function createNativeAiRuntime(
       await gpuProviderCache.provider.release().catch(() => undefined);
     }
 
+    const modelMeta = getModelById(targetModelId);
     const provider = createLlamaRnProvider({
       bindings: createNativeLlamaRnBindings(),
       gpuDisabled: settings.gpuDisabled,
       recommendedStopTokens: getRecommendedStopTokensForModel(targetModelId),
       defaultTimeoutMs: DEFAULT_TIER1_TIMEOUT_MS,
+      skipClearCache: modelMeta?.isHybridRecurrent === false,
       getModelUri: async () => {
         const latest = await settingsRepo.getAll();
         const gate = shouldAllowTier1(
@@ -213,6 +220,25 @@ export function createNativeAiRuntime(
     },
   };
 
+  const getWhisperModelUri = async (settings: {
+    preferredSttEngine: string;
+    whisperEnabled: boolean;
+    activeWhisperModelId: string;
+  }): Promise<string | null> => {
+    if (settings.preferredSttEngine === 'os_stt') {
+      return null;
+    }
+    if (
+      settings.preferredSttEngine === 'auto' &&
+      !settings.whisperEnabled
+    ) {
+      return null;
+    }
+    const modelId =
+      settings.activeWhisperModelId || 'whisper-tiny-en-q5_1';
+    return modelManager.getLocalUri(modelId);
+  };
+
   const osSttAdapter = createOsSttSpeechAdapter({
     bindings: createNativeOsSttBindings(),
   });
@@ -221,22 +247,54 @@ export function createNativeAiRuntime(
     bindings: createNativeWhisperBindings({
       getModelUri: async () => {
         const settings = await settingsRepo.getAll();
-        if (!settings.whisperEnabled) {
-          return null;
-        }
-        const modelId =
-          settings.activeWhisperModelId || 'whisper-tiny-en-q5_1';
-        return modelManager.getLocalUri(modelId);
+        return getWhisperModelUri(settings);
       },
     }),
   });
+
+  const gatedOsSttAdapter: SpeechAdapter = {
+    kind: osSttAdapter.kind,
+    async isAvailable(locale: string): Promise<boolean> {
+      const settings = await settingsRepo.getAll();
+      if (settings.preferredSttEngine === 'whisper') {
+        const whisperReady = Boolean(await getWhisperModelUri(settings));
+        if (whisperReady) {
+          return false;
+        }
+      }
+      return osSttAdapter.isAvailable(locale);
+    },
+    start: (opts) => osSttAdapter.start(opts),
+    stop: () => osSttAdapter.stop(),
+    abort: () => osSttAdapter.abort(),
+  };
+
+  const gatedWhisperAdapter: SpeechAdapter = {
+    kind: whisperAdapter.kind,
+    async isAvailable(locale: string): Promise<boolean> {
+      const settings = await settingsRepo.getAll();
+      if (settings.preferredSttEngine === 'os_stt') {
+        return false;
+      }
+      if (
+        settings.preferredSttEngine === 'auto' &&
+        !settings.whisperEnabled
+      ) {
+        return false;
+      }
+      return whisperAdapter.isAvailable(locale);
+    },
+    start: (opts) => whisperAdapter.start(opts),
+    stop: () => whisperAdapter.stop(),
+    abort: () => whisperAdapter.abort(),
+  };
 
   const engine = createLocalActionEngine({
     registry: EXPENSE_ACTION_REGISTRY,
     tier0Provider,
     tier1Provider,
     tier2Plugin: expenseTier2Parser,
-    speechAdapters: [osSttAdapter, whisperAdapter],
+    speechAdapters: [gatedOsSttAdapter, gatedWhisperAdapter],
     modelManager,
     appleFMAvailabilityProbe,
     batteryLevelProvider: getDeviceBatteryLevel,
@@ -244,9 +302,34 @@ export function createNativeAiRuntime(
     tier1TimeoutMs: DEFAULT_TIER1_TIMEOUT_MS,
   });
 
+  const preloadActiveLlm = async (): Promise<void> => {
+    const settings = await settingsRepo.getAll().catch(() => null);
+    if (!settings) {
+      return;
+    }
+    const gate = shouldAllowTier1(
+      settings.preferredEngine,
+      settings.aiProfile,
+    );
+    if (!gate.allowed) {
+      return;
+    }
+    if (settings.preferredEngine === 'auto') {
+      const appleAvail = await baseAppleProvider.isAvailable().catch(() => null);
+      if (appleAvail?.available) {
+        return;
+      }
+    }
+    const { provider } = await getOrCreateLlamaProvider();
+    await provider.preload();
+  };
+
   return {
     engine,
+    tier0Provider,
+    tier1Provider,
     modelManager,
     appleFMAvailabilityProbe,
+    preloadActiveLlm,
   };
 }

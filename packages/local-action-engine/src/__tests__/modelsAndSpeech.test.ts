@@ -11,8 +11,8 @@ import {
 } from '../index';
 
 describe('Model catalog, RAM profiler, and SpeechCoordinator', () => {
-  it('contains all 9 verified HuggingFace GGUF and Whisper GGML catalog entries', () => {
-    expect(MODEL_CATALOG).toHaveLength(9);
+  it('contains all 13 verified HuggingFace GGUF and Whisper GGML catalog entries', () => {
+    expect(MODEL_CATALOG).toHaveLength(13);
     const ids = MODEL_CATALOG.map((m) => m.id);
     expect(ids).toEqual([
       'qwen3.5-0.8b-q4km',
@@ -24,6 +24,10 @@ describe('Model catalog, RAM profiler, and SpeechCoordinator', () => {
       'whisper-tiny-en-q5_1',
       'whisper-tiny-en',
       'whisper-base-en-q5_1',
+      'whisper-base-q5_1',
+      'whisper-small-q5_1',
+      'whisper-small-en-q5_1',
+      'whisper-large-v3-turbo-q5_0',
     ]);
 
     for (const model of MODEL_CATALOG) {

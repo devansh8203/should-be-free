@@ -4,6 +4,7 @@ import { getModelById } from '@should-be-free/local-action-engine';
 import type {
   AiProfileSetting,
   PreferredEngineSetting,
+  PreferredSttEngineSetting,
   SettingsDto,
   ThemeMode,
 } from '../db/types';
@@ -21,6 +22,7 @@ export interface SettingsState {
   preferredEngine: PreferredEngineSetting;
   activeLlmModelId: string;
   whisperEnabled: boolean;
+  preferredSttEngine: PreferredSttEngineSetting;
   activeWhisperModelId: string;
   wifiOnlyDownloads: boolean;
   gpuDisabled: boolean;
@@ -35,6 +37,9 @@ export interface SettingsState {
   ) => Promise<SettingsDto>;
   setActiveLlmModelId: (modelId: string) => Promise<SettingsDto>;
   setWhisperEnabled: (enabled: boolean) => Promise<SettingsDto>;
+  setPreferredSttEngine: (
+    engine: PreferredSttEngineSetting,
+  ) => Promise<SettingsDto>;
   setActiveWhisperModelId: (modelId: string) => Promise<SettingsDto>;
   setWifiOnlyDownloads: (enabled: boolean) => Promise<SettingsDto>;
   setGpuDisabled: (disabled: boolean) => Promise<SettingsDto>;
@@ -54,6 +59,7 @@ const INITIAL_SETTINGS = {
   preferredEngine: 'auto' as PreferredEngineSetting,
   activeLlmModelId: '',
   whisperEnabled: false,
+  preferredSttEngine: 'auto' as PreferredSttEngineSetting,
   activeWhisperModelId: 'whisper-tiny-en-q5_1',
   wifiOnlyDownloads: true,
   gpuDisabled: false,
@@ -69,6 +75,7 @@ function dtoToPatch(dto: SettingsDto) {
     preferredEngine: dto.preferredEngine,
     activeLlmModelId: dto.activeLlmModelId,
     whisperEnabled: dto.whisperEnabled,
+    preferredSttEngine: dto.preferredSttEngine,
     activeWhisperModelId: dto.activeWhisperModelId,
     wifiOnlyDownloads: dto.wifiOnlyDownloads,
     gpuDisabled: dto.gpuDisabled,
@@ -154,6 +161,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => {
     async setWhisperEnabled(enabled: boolean) {
       return runUpdate(() =>
         getAppRuntime().controller.settings.setWhisperEnabled(enabled),
+      );
+    },
+
+    async setPreferredSttEngine(engine: PreferredSttEngineSetting) {
+      return runUpdate(() =>
+        getAppRuntime().controller.settings.setPreferredSttEngine(engine),
       );
     },
 

@@ -31,7 +31,14 @@ export function createNativeLlamaRnBindings(): LlamaRnBindings {
       const ctx = await llama.initLlama({
         model: params.model,
         n_ctx: params.n_ctx,
+        ...(params.n_batch !== undefined ? { n_batch: params.n_batch } : {}),
+        ...(params.n_parallel !== undefined
+          ? { n_parallel: params.n_parallel }
+          : {}),
         n_gpu_layers: params.n_gpu_layers,
+        ...(params.flash_attn_type
+          ? { flash_attn_type: params.flash_attn_type }
+          : {}),
         cache_type_k: params.cache_type_k,
         cache_type_v: params.cache_type_v,
         use_mmap: params.use_mmap,
@@ -51,6 +58,9 @@ export function createNativeLlamaRnBindings(): LlamaRnBindings {
             messages: completionParams.messages,
             grammar: completionParams.grammar,
             enable_thinking: completionParams.enable_thinking,
+            ...(completionParams.reasoning_format
+              ? { reasoning_format: completionParams.reasoning_format }
+              : {}),
             temperature: completionParams.temperature,
             n_predict: completionParams.n_predict,
             ...(completionParams.stop && completionParams.stop.length > 0

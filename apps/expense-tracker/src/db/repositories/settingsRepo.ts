@@ -3,6 +3,7 @@ import type {
   AiProfileSetting,
   AppSettingRow,
   PreferredEngineSetting,
+  PreferredSttEngineSetting,
   SettingsDto,
   ThemeMode,
 } from '../types';
@@ -49,6 +50,15 @@ function parsePreferredEngine(
   return 'auto';
 }
 
+function parsePreferredSttEngine(
+  value: string | undefined,
+): PreferredSttEngineSetting {
+  if (value === 'auto' || value === 'os_stt' || value === 'whisper') {
+    return value;
+  }
+  return 'auto';
+}
+
 export function createSettingsRepository(
   driver: DatabaseDriver,
   nowProvider: () => Date = () => new Date(),
@@ -75,6 +85,7 @@ export function createSettingsRepository(
         preferredEngine: parsePreferredEngine(map.preferred_engine),
         activeLlmModelId: map.active_llm_model_id ?? '',
         whisperEnabled: parseBool(map.whisper_enabled, false),
+        preferredSttEngine: parsePreferredSttEngine(map.preferred_stt_engine),
         activeWhisperModelId:
           map.active_whisper_model_id ?? 'whisper-tiny-en-q5_1',
         wifiOnlyDownloads: parseBool(map.wifi_only_downloads, true),

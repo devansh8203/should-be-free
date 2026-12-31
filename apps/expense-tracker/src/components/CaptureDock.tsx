@@ -129,9 +129,9 @@ export function CaptureDock({
     <View
       style={[
         styles.container,
+        theme.shadows.dock,
         {
           backgroundColor: theme.colors.bg.surface,
-          borderColor: theme.colors.border.hairline,
           borderRadius: theme.radii.xl,
         },
       ]}
@@ -332,14 +332,8 @@ export function CaptureDock({
 
 const styles = StyleSheet.create({
   container: {
-    borderWidth: 1,
     padding: 12,
     gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -2 },
-    elevation: 4,
   },
   banner: {
     paddingHorizontal: 12,

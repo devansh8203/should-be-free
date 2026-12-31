@@ -34,6 +34,7 @@ export interface AppRuntime {
   modelRegistryRepo: ModelRegistryRepository;
   appleFMAvailabilityProbe: () => Promise<AppleFMAvailability>;
   getOsSttLocales: () => Promise<string[]>;
+  preloadActiveLlm?: () => Promise<void>;
 }
 
 export interface InitAppRuntimeOptions {
@@ -44,6 +45,7 @@ export interface InitAppRuntimeOptions {
   modelManager?: ModelManager;
   appleFMAvailabilityProbe?: () => Promise<AppleFMAvailability>;
   getOsSttLocales?: () => Promise<string[]>;
+  preloadActiveLlm?: () => Promise<void>;
 }
 
 let activeRuntime: AppRuntime | null = null;
@@ -102,11 +104,20 @@ export async function initAppRuntime(
       options.appleFMAvailabilityProbe ?? nativeAi.appleFMAvailabilityProbe;
     const getOsSttLocales =
       options.getOsSttLocales ?? getSupportedOfflineSpeechLocales;
+    const preloadActiveLlm =
+      options.preloadActiveLlm ??
+      (options.engine ? undefined : nativeAi.preloadActiveLlm);
 
     const controller = createAppController({
       driver,
       engine,
-      engineConfig: { modelManager },
+      engineConfig: options.engine
+        ? { modelManager }
+        : {
+            modelManager,
+            tier0Provider: nativeAi.tier0Provider,
+            tier1Provider: nativeAi.tier1Provider,
+          },
       nowProvider: options.nowProvider,
     });
 
@@ -122,6 +133,7 @@ export async function initAppRuntime(
       modelRegistryRepo,
       appleFMAvailabilityProbe,
       getOsSttLocales,
+      preloadActiveLlm,
     };
     activeRuntime = runtime;
     return runtime;

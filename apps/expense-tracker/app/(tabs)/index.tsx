@@ -2,7 +2,14 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronRight,
+  Mic,
+  ShieldCheck,
+  Wallet,
+} from 'lucide-react-native';
 
 import {
   CaptureDock,
@@ -30,6 +37,7 @@ export default function HomeScreen(): React.JSX.Element {
 
   const recentTransactions = useLedgerStore((s) => s.recentTransactions);
   const accounts = useLedgerStore((s) => s.accounts);
+  const accountsWithBalances = useLedgerStore((s) => s.accountsWithBalances);
   const categories = useLedgerStore((s) => s.categories);
   const budgets = useLedgerStore((s) => s.budgets);
   const analytics = useLedgerStore((s) => s.analytics);
@@ -78,6 +86,13 @@ export default function HomeScreen(): React.JSX.Element {
   const overallBudget = budgets.find((b) => b.categoryId === null) ?? null;
   const monthExpense = analytics?.totalExpenseMinor ?? 0;
   const monthIncome = analytics?.totalIncomeMinor ?? 0;
+  const budgetBarColor = overallBudget
+    ? overallBudget.status === 'over'
+      ? theme.colors.semantic.expense
+      : overallBudget.status === 'warning'
+        ? theme.colors.semantic.warning
+        : theme.colors.accent.primary
+    : theme.colors.accent.primary;
 
   return (
     <SafeAreaView
@@ -87,41 +102,51 @@ export default function HomeScreen(): React.JSX.Element {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerRow}>
-          <View>
+          <View style={styles.headerLeft}>
+            <Text
+              style={[
+                TYPOGRAPHY.micro,
+                styles.monthEyebrow,
+                { color: theme.colors.text.secondary },
+              ]}
+            >
+              {formatMonthTitle(activeMonth).toUpperCase()}
+            </Text>
             <Text
               style={[TYPOGRAPHY.title, { color: theme.colors.text.primary }]}
             >
               Should-Be-Free
-            </Text>
-            <Text
-              style={[
-                TYPOGRAPHY.caption,
-                { color: theme.colors.text.secondary },
-              ]}
-            >
-              {formatMonthTitle(activeMonth)}
             </Text>
           </View>
 
           <Pressable
             testID="home-tier-badge"
             onPress={() => router.push('/settings/ai')}
-            style={[
+            style={({ pressed }) => [
               styles.offlineBadge,
+              theme.shadows.card,
               {
-                backgroundColor: theme.colors.accent.soft,
+                backgroundColor: theme.colors.bg.surface,
                 borderRadius: theme.radii.pill,
+                opacity: pressed ? 0.78 : 1,
               },
             ]}
           >
-            <ShieldCheck size={14} color={theme.colors.accent.primary} />
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: theme.colors.accent.primary },
+              ]}
+            />
+            <ShieldCheck size={13} color={theme.colors.accent.primary} />
             <Text
               style={[
                 TYPOGRAPHY.micro,
-                { color: theme.colors.accent.primary, fontWeight: '700' },
+                { color: theme.colors.text.primary, fontWeight: '700' },
               ]}
             >
               On-Device · {formatTierLabel(activeTier)}
@@ -132,51 +157,125 @@ export default function HomeScreen(): React.JSX.Element {
         <Pressable
           testID="home-summary-card"
           onPress={() => router.push('/budgets')}
-          style={[
-            styles.summaryCard,
+          style={({ pressed }) => [
+            styles.heroCard,
+            theme.shadows.hero,
             {
-              backgroundColor: theme.colors.bg.surface,
-              borderColor: theme.colors.border.hairline,
+              backgroundColor: theme.colors.bg.hero,
               borderRadius: theme.radii.xl,
+              opacity: pressed ? 0.94 : 1,
             },
           ]}
         >
-          <View style={styles.summaryTop}>
-            <View>
+          <View style={styles.heroTop}>
+            <View style={{ flex: 1 }}>
               <Text
                 style={[
-                  TYPOGRAPHY.caption,
-                  { color: theme.colors.text.secondary },
+                  TYPOGRAPHY.micro,
+                  styles.heroEyebrow,
+                  { color: theme.colors.text.heroSecondary },
                 ]}
               >
-                Month Spend
+                MONTH SPEND
               </Text>
               <Text
                 testID="home-month-spend"
                 style={[
                   TYPOGRAPHY.amountLg,
-                  { color: theme.colors.text.primary },
+                  { color: theme.colors.text.heroPrimary, marginTop: 4 },
                 ]}
               >
                 {formatAmount(monthExpense, defaultCurrency)}
               </Text>
             </View>
-            <View style={styles.summaryRight}>
+            <View
+              style={[
+                styles.heroActionPill,
+                {
+                  backgroundColor: theme.colors.bg.heroSurface,
+                  borderRadius: theme.radii.pill,
+                },
+              ]}
+            >
               <Text
                 style={[
-                  TYPOGRAPHY.caption,
-                  { color: theme.colors.text.secondary },
+                  TYPOGRAPHY.micro,
+                  { color: theme.colors.text.heroPrimary },
                 ]}
               >
-                Income
+                Budgets
               </Text>
+              <ChevronRight size={13} color={theme.colors.text.heroSecondary} />
+            </View>
+          </View>
+
+          <View style={styles.heroMetricsRow}>
+            <View
+              style={[
+                styles.heroMetricPill,
+                {
+                  backgroundColor: theme.colors.bg.heroSurface,
+                  borderRadius: theme.radii.md,
+                },
+              ]}
+            >
+              <View style={styles.metricIconLabel}>
+                <ArrowDownLeft size={13} color={theme.colors.accent.primary} />
+                <Text
+                  style={[
+                    TYPOGRAPHY.micro,
+                    { color: theme.colors.text.heroSecondary },
+                  ]}
+                >
+                  Income
+                </Text>
+              </View>
               <Text
                 style={[
                   TYPOGRAPHY.amountMd,
-                  { color: theme.colors.semantic.income },
+                  { color: theme.colors.accent.primary, marginTop: 2 },
                 ]}
               >
                 {formatAmount(monthIncome, defaultCurrency)}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.heroMetricPill,
+                {
+                  backgroundColor: theme.colors.bg.heroSurface,
+                  borderRadius: theme.radii.md,
+                },
+              ]}
+            >
+              <View style={styles.metricIconLabel}>
+                <ArrowUpRight
+                  size={13}
+                  color={theme.colors.text.heroSecondary}
+                />
+                <Text
+                  style={[
+                    TYPOGRAPHY.micro,
+                    { color: theme.colors.text.heroSecondary },
+                  ]}
+                >
+                  {overallBudget ? 'Budget Left' : 'Net Worth'}
+                </Text>
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  TYPOGRAPHY.amountMd,
+                  { color: theme.colors.text.heroPrimary, marginTop: 2 },
+                ]}
+              >
+                {overallBudget
+                  ? formatAmount(
+                      Math.max(0, overallBudget.remainingMinor),
+                      defaultCurrency,
+                    )
+                  : formatAmount(netWorthMinor, defaultCurrency)}
               </Text>
             </View>
           </View>
@@ -187,7 +286,7 @@ export default function HomeScreen(): React.JSX.Element {
                 style={[
                   styles.track,
                   {
-                    backgroundColor: theme.colors.bg.subtle,
+                    backgroundColor: theme.colors.bg.heroSurface,
                     borderRadius: theme.radii.pill,
                   },
                 ]}
@@ -197,39 +296,116 @@ export default function HomeScreen(): React.JSX.Element {
                     styles.fill,
                     {
                       width: `${Math.min(100, Math.max(0, overallBudget.percentUsed))}%`,
-                      backgroundColor:
-                        overallBudget.status === 'over'
-                          ? theme.colors.semantic.expense
-                          : overallBudget.status === 'warning'
-                            ? theme.colors.semantic.warning
-                            : theme.colors.accent.primary,
+                      backgroundColor: budgetBarColor,
                       borderRadius: theme.radii.pill,
                     },
                   ]}
                 />
               </View>
-              <Text
-                style={[
-                  TYPOGRAPHY.micro,
-                  { color: theme.colors.text.secondary },
-                ]}
-              >
-                {overallBudget.percentUsed}% of{' '}
-                {formatAmount(overallBudget.limitMinor, defaultCurrency)} budget
-              </Text>
+              <View style={styles.budgetCaptionRow}>
+                <Text
+                  style={[
+                    TYPOGRAPHY.micro,
+                    { color: theme.colors.text.heroSecondary },
+                  ]}
+                >
+                  {overallBudget.percentUsed}% used
+                </Text>
+                <Text
+                  style={[
+                    TYPOGRAPHY.micro,
+                    { color: theme.colors.text.heroSecondary },
+                  ]}
+                >
+                  Limit {formatAmount(overallBudget.limitMinor, defaultCurrency)}
+                </Text>
+              </View>
             </View>
           ) : (
             <Text
               style={[
                 TYPOGRAPHY.micro,
-                { color: theme.colors.text.secondary },
+                { color: theme.colors.text.heroSecondary },
               ]}
             >
-              Net worth: {formatAmount(netWorthMinor, defaultCurrency)} · Tap to
-              set monthly budget
+              Tap card to set a monthly budget target
             </Text>
           )}
         </Pressable>
+
+        {accountsWithBalances.length > 0 ? (
+          <View style={styles.walletsSection}>
+            <View style={styles.sectionHeader}>
+              <Text
+                style={[
+                  TYPOGRAPHY.subheading,
+                  { color: theme.colors.text.primary },
+                ]}
+              >
+                Wallets
+              </Text>
+              <Pressable onPress={() => router.push('/settings/accounts')}>
+                <Text
+                  style={[
+                    TYPOGRAPHY.caption,
+                    { color: theme.colors.accent.primary, fontWeight: '600' },
+                  ]}
+                >
+                  Manage
+                </Text>
+              </Pressable>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.walletsStrip}
+            >
+              {accountsWithBalances.slice(0, 6).map((acc) => (
+                <Pressable
+                  key={acc.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push('/ledger')}
+                  style={({ pressed }) => [
+                    styles.walletChip,
+                    theme.shadows.card,
+                    {
+                      backgroundColor: theme.colors.bg.surface,
+                      borderRadius: theme.radii.lg,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.walletIconBox,
+                      { backgroundColor: theme.colors.bg.subtle },
+                    ]}
+                  >
+                    <Wallet size={15} color={theme.colors.accent.primary} />
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      TYPOGRAPHY.caption,
+                      { color: theme.colors.text.secondary },
+                    ]}
+                  >
+                    {acc.name}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      TYPOGRAPHY.amountSm,
+                      { color: theme.colors.text.primary },
+                    ]}
+                  >
+                    {formatAmount(acc.liveBalanceMinor, acc.currency)}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         <View style={styles.sectionHeader}>
           <Text
@@ -243,11 +419,18 @@ export default function HomeScreen(): React.JSX.Element {
           <Pressable
             testID="home-view-all-btn"
             onPress={() => router.push('/ledger')}
+            style={[
+              styles.viewAllPill,
+              {
+                backgroundColor: theme.colors.accent.soft,
+                borderRadius: theme.radii.pill,
+              },
+            ]}
           >
             <Text
               style={[
-                TYPOGRAPHY.caption,
-                { color: theme.colors.accent.primary, fontWeight: '600' },
+                TYPOGRAPHY.micro,
+                { color: theme.colors.accent.primary, fontWeight: '700' },
               ]}
             >
               View all
@@ -258,19 +441,27 @@ export default function HomeScreen(): React.JSX.Element {
         <View
           style={[
             styles.listCard,
+            theme.shadows.card,
             {
               backgroundColor: theme.colors.bg.surface,
-              borderColor: theme.colors.border.hairline,
-              borderRadius: theme.radii.lg,
+              borderRadius: theme.radii.xl,
             },
           ]}
         >
           {recentTransactions.length === 0 ? (
             <View testID="home-empty-state" style={styles.emptyWrap}>
+              <View
+                style={[
+                  styles.emptyIconCircle,
+                  { backgroundColor: theme.colors.accent.soft },
+                ]}
+              >
+                <Mic size={22} color={theme.colors.accent.primary} />
+              </View>
               <Text
                 style={[
-                  TYPOGRAPHY.bodyMedium,
-                  { color: theme.colors.text.primary },
+                  TYPOGRAPHY.subheading,
+                  { color: theme.colors.text.primary, marginTop: 12 },
                 ]}
               >
                 No entries yet
@@ -282,10 +473,12 @@ export default function HomeScreen(): React.JSX.Element {
                     color: theme.colors.text.secondary,
                     textAlign: 'center',
                     marginTop: 4,
+                    maxWidth: 260,
                   },
                 ]}
               >
-                Tap the mic or type &ldquo;Paid 120 for chai via UPI&rdquo; below.
+                Tap the mic or type &ldquo;Paid 120 for chai and 350 for lunch
+                via UPI&rdquo; below.
               </Text>
             </View>
           ) : (
@@ -396,64 +589,132 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 20,
-    gap: 16,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 18,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
+  },
+  headerLeft: {
+    gap: 1,
+  },
+  monthEyebrow: {
+    letterSpacing: 0.9,
   },
   offlineBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
-  summaryCard: {
-    borderWidth: 1,
-    padding: 16,
-    gap: 12,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  summaryTop: {
+  heroCard: {
+    padding: 20,
+    gap: 16,
+  },
+  heroTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 12,
   },
-  summaryRight: {
-    alignItems: 'flex-end',
+  heroEyebrow: {
+    letterSpacing: 1,
+  },
+  heroActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  heroMetricsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  heroMetricPill: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  metricIconLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   budgetBarWrap: {
-    gap: 6,
+    gap: 7,
+  },
+  budgetCaptionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   track: {
-    height: 7,
+    height: 8,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
+  },
+  walletsSection: {
+    gap: 10,
+  },
+  walletsStrip: {
+    gap: 10,
+    paddingRight: 8,
+  },
+  walletChip: {
+    minWidth: 126,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 5,
+  },
+  walletIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  viewAllPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
   listCard: {
-    borderWidth: 1,
     overflow: 'hidden',
   },
   emptyWrap: {
-    paddingVertical: 32,
-    paddingHorizontal: 18,
+    paddingVertical: 34,
+    paddingHorizontal: 22,
     alignItems: 'center',
   },
+  emptyIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dockContainer: {
-    paddingHorizontal: 14,
-    paddingBottom: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     paddingTop: 4,
   },
 });

@@ -12,10 +12,24 @@ export default function TabsLayout(): React.JSX.Element {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.colors.accent.primary,
-        tabBarInactiveTintColor: theme.colors.text.secondary,
+        tabBarInactiveTintColor: theme.colors.text.muted,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          marginTop: 2,
+        },
         tabBarStyle: {
           backgroundColor: theme.colors.bg.surface,
           borderTopColor: theme.colors.border.hairline,
+          borderTopWidth: 1,
+          height: 64,
+          paddingTop: 6,
+          paddingBottom: 8,
+          shadowColor: '#0F172A',
+          shadowOpacity: 0.05,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -2 },
+          elevation: 6,
         },
       }}
     >

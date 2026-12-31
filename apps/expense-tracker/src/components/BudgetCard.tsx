@@ -50,11 +50,11 @@ export function BudgetCard({
       onPress={onPressEdit}
       style={({ pressed }) => [
         styles.card,
+        theme.shadows.card,
         {
           backgroundColor: theme.colors.bg.surface,
-          borderColor: theme.colors.border.hairline,
-          borderRadius: theme.radii.lg,
-          opacity: pressed ? 0.8 : 1,
+          borderRadius: theme.radii.xl,
+          opacity: pressed ? 0.82 : 1,
         },
       ]}
     >
@@ -181,9 +181,8 @@ export function BudgetCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    padding: 14,
-    gap: 10,
+    padding: 16,
+    gap: 12,
   },
   topRow: {
     flexDirection: 'row',
@@ -194,13 +193,13 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     flex: 1,
   },
   iconPill: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -210,10 +209,10 @@ const styles = StyleSheet.create({
   },
   pctPill: {
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
   track: {
-    height: 8,
+    height: 9,
     overflow: 'hidden',
   },
   fill: {

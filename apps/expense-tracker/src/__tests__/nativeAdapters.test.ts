@@ -43,6 +43,7 @@ import {
   type DatabaseDriver,
 } from '../db';
 import { EXPENSE_ACTION_REGISTRY } from '../domain/expenseActions';
+import { createAppController } from '../services/appController';
 
 describe('M4 Native AI & Speech Adapters', () => {
   afterEach(() => {
@@ -412,6 +413,97 @@ describe('M4 Native AI & Speech Adapters', () => {
       expect(
         ruleRes.trace.find((t) => t.tier === 'tier1_llama_rn')?.reason,
       ).toBe('preferred_engine_rule_only');
+    } finally {
+      await driver.closeAsync();
+    }
+  });
+
+  it('createNativeAiRuntime persists preferred_stt_engine and detects speech provider safely', async () => {
+    const driver: DatabaseDriver = await createNodeSqliteDriver(':memory:');
+    try {
+      await runMigrations(driver);
+      await seedDefaults(driver);
+      const settingsRepo = createSettingsRepository(driver);
+      const modelRegistryRepo = createModelRegistryRepository(driver);
+      const nativeAi = createNativeAiRuntime({
+        modelRegistryRepo,
+        settingsRepo,
+      });
+
+      expect((await settingsRepo.getAll()).preferredSttEngine).toBe('auto');
+
+      await settingsRepo.set('preferred_stt_engine', 'os_stt');
+      await settingsRepo.set('whisper_enabled', 'true');
+      expect((await settingsRepo.getAll()).preferredSttEngine).toBe('os_stt');
+      expect(await nativeAi.engine.getCapabilities()).toBeDefined();
+
+      await settingsRepo.set('preferred_stt_engine', 'whisper');
+      expect((await settingsRepo.getAll()).preferredSttEngine).toBe('whisper');
+      expect(await nativeAi.engine.getCapabilities()).toBeDefined();
+    } finally {
+      await driver.closeAsync();
+    }
+  });
+
+  it('Option A: preferredEngine apple_fm and local_llm never silently fall back to rule parser', async () => {
+    const driver: DatabaseDriver = await createNodeSqliteDriver(':memory:');
+    try {
+      const controller = createAppController({
+        driver,
+        engineConfig: {
+          tier0Provider: {
+            tier: 'tier0_apple_fm',
+            isAvailable: async () => ({ available: true }),
+            generate: async () => ({
+              ok: false,
+              latencyMs: 12,
+              errorCode: 'timeout',
+              errorMessage: 'Apple FM timed out',
+            }),
+          },
+          tier1Provider: {
+            tier: 'tier1_llama_rn',
+            isAvailable: async () => ({
+              available: false,
+              reason: 'model_not_downloaded',
+            }),
+            generate: async () => ({
+              ok: false,
+              latencyMs: 1,
+              errorCode: 'model_not_downloaded',
+              errorMessage: 'Missing GGUF',
+            }),
+          },
+        },
+      });
+      await controller.initialize();
+
+      await controller.settings.setPreferredEngine('apple_fm');
+      const appleRes = await controller.captureText('Paid 120 for chai via UPI');
+      expect(appleRes.tierUsed).toBe('tier0_apple_fm');
+      expect(appleRes.drafts).toEqual([]);
+      expect(
+        appleRes.trace.find((t) => t.tier === 'tier0_apple_fm')?.status,
+      ).toBe('failed');
+      expect(
+        appleRes.trace.find((t) => t.tier === 'tier2_deterministic'),
+      ).toBeUndefined();
+
+      await controller.settings.setPreferredEngine('local_llm');
+      const localRes = await controller.captureText('Paid 120 for chai via UPI');
+      expect(localRes.tierUsed).toBe('tier1_llama_rn');
+      expect(localRes.drafts).toEqual([]);
+      expect(
+        localRes.trace.find((t) => t.tier === 'tier1_llama_rn')?.reason,
+      ).toBe('model_not_downloaded');
+      expect(
+        localRes.trace.find((t) => t.tier === 'tier2_deterministic'),
+      ).toBeUndefined();
+
+      await controller.settings.setPreferredEngine('rule_only');
+      const ruleRes = await controller.captureText('Paid 120 for chai via UPI');
+      expect(ruleRes.tierUsed).toBe('tier2_deterministic');
+      expect(ruleRes.drafts.length).toBe(1);
     } finally {
       await driver.closeAsync();
     }

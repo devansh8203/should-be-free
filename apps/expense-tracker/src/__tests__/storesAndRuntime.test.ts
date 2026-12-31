@@ -213,6 +213,7 @@ describe('M4 Zustand Stores & AppRuntime Integration (Real node:sqlite)', () => 
     await s.setActiveLlmModelId('qwen3.5-2b-q4km');
     await s.setWhisperEnabled(true);
     await s.setPreferredEngine('local_llm');
+    await s.setPreferredSttEngine('whisper');
     await s.setActiveWhisperModelId('whisper-tiny-en');
     await s.setWifiOnlyDownloads(false);
     await s.setGpuDisabled(true);
@@ -229,6 +230,7 @@ describe('M4 Zustand Stores & AppRuntime Integration (Real node:sqlite)', () => 
       preferredEngine: 'local_llm',
       activeLlmModelId: 'qwen3.5-2b-q4km',
       whisperEnabled: true,
+      preferredSttEngine: 'whisper',
       activeWhisperModelId: 'whisper-tiny-en',
       wifiOnlyDownloads: false,
       gpuDisabled: true,

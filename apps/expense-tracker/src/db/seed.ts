@@ -966,6 +966,7 @@ export const DEFAULT_APP_SETTINGS: Readonly<Record<string, string>> = {
   preferred_engine: 'auto',
   active_llm_model_id: '',
   whisper_enabled: 'false',
+  preferred_stt_engine: 'auto',
   active_whisper_model_id: 'whisper-tiny-en-q5_1',
   wifi_only_downloads: 'true',
   gpu_disabled: 'false',

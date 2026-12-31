@@ -174,6 +174,17 @@ describe('M4 Expo Router Screens (Real node:sqlite AppRuntime)', () => {
       expect(screen.getByTestId('preferred-engine-local-hint')).toBeTruthy();
     });
 
+    await fireEvent.press(screen.getByTestId('preferred-stt-whisper'));
+    await waitFor(() => {
+      expect(useSettingsStore.getState().preferredSttEngine).toBe('whisper');
+      expect(screen.getByTestId('preferred-stt-whisper-hint')).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByTestId('voice-locale-en-GB'));
+    await waitFor(() => {
+      expect(useSettingsStore.getState().locale).toBe('en-GB');
+    });
+
     await fireEvent.press(screen.getByTestId('ai-profile-tier2_only'));
     await waitFor(() => {
       expect(useSettingsStore.getState().aiProfile).toBe('tier2_only');
